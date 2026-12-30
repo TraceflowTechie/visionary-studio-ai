@@ -1,0 +1,134 @@
+import { createId } from "@/lib/id";
+import {
+  CURRENT_SCHEMA_VERSION,
+  type DesignDocument,
+  type DesignElement,
+  type ImageElement,
+  type LineElement,
+  type Page,
+  type ShapeElement,
+  type ShapeKind,
+  type TextElement,
+} from "./schema";
+
+export const DEFAULT_FONT = "Inter Variable";
+
+export function createDocument(name: string, width: number, height: number): DesignDocument {
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    id: createId(),
+    name,
+    pages: [{ id: createId(), width, height, background: "#ffffff", elements: [] }],
+  };
+}
+
+const common = () => ({ id: createId(), rotation: 0, opacity: 1, locked: false, hidden: false });
+
+function centred(page: Page, width: number, height: number) {
+  return { x: (page.width - width) / 2, y: (page.height - height) / 2, width, height };
+}
+
+/** The height is an estimate: the caller must replace it with a measured one. */
+export function createText(
+  page: Page,
+  options: Pick<TextElement, "name" | "text"> & Partial<TextElement> & { fontSize: number },
+): TextElement {
+  return {
+    ...common(),
+    type: "text",
+    ...centred(page, Math.round(page.width * 0.7), Math.round(options.fontSize * 1.25)),
+    fontFamily: DEFAULT_FONT,
+    fontWeight: 400,
+    italic: false,
+    underline: false,
+    align: "center",
+    lineHeight: 1.25,
+    letterSpacing: 0,
+    fill: "#1c2321",
+    ...options,
+  };
+}
+
+const SHAPE_NAMES: Record<ShapeKind, string> = {
+  rectangle: "Rectangle",
+  ellipse: "Ellipse",
+  triangle: "Triangle",
+  star: "Star",
+};
+
+export function createShape(page: Page, shape: ShapeKind): ShapeElement {
+  const side = Math.max(8, Math.round(Math.min(page.width, page.height) * 0.3));
+  return {
+    ...common(),
+    type: "shape",
+    name: SHAPE_NAMES[shape],
+    shape,
+    ...centred(page, side, side),
+    fill: "#1f7a6d",
+    stroke: null,
+    strokeWidth: 0,
+    cornerRadius: 0,
+  };
+}
+
+/** Tall enough to contain an arrowhead, and to be easy to grab. */
+export const lineBoxHeight = (strokeWidth: number) => Math.max(16, strokeWidth * 4);
+
+export function createLine(page: Page, arrow: boolean): LineElement {
+  const strokeWidth = Math.max(2, Math.round(Math.min(page.width, page.height) * 0.006));
+  return {
+    ...common(),
+    type: "line",
+    name: arrow ? "Arrow" : "Line",
+    ...centred(page, Math.round(page.width * 0.4), lineBoxHeight(strokeWidth)),
+    stroke: "#1c2321",
+    strokeWidth,
+    arrowStart: false,
+    arrowEnd: arrow,
+  };
+}
+
+export function createImage(
+  page: Page,
+  asset: { id: string; name: string; width: number; height: number },
+): ImageElement {
+  const fit = Math.min(1, (page.width * 0.7) / asset.width, (page.height * 0.7) / asset.height);
+  return {
+    ...common(),
+    type: "image",
+    name: asset.name.slice(0, 200) || "Image",
+    assetId: asset.id,
+    ...centred(page, Math.max(1, asset.width * fit), Math.max(1, asset.height * fit)),
+  };
+}
+
+export function cloneElements(elements: DesignElement[], offset: number): DesignElement[] {
+  return elements.map((el) => ({ ...el, id: createId(), x: el.x + offset, y: el.y + offset }));
+}
+
+/** A copy of a design with new IDs throughout, optionally pointing at different assets. */
+export function cloneDocument(
+  doc: DesignDocument,
+  name: string,
+  assetIds: ReadonlyMap<string, string> = new Map(),
+): DesignDocument {
+  return {
+    ...doc,
+    id: createId(),
+    name,
+    pages: doc.pages.map((page) => ({
+      ...page,
+      id: createId(),
+      elements: cloneElements(page.elements, 0).map((el) =>
+        el.type === "image" ? { ...el, assetId: assetIds.get(el.assetId) ?? el.assetId } : el,
+      ),
+    })),
+  };
+}
+
+export function assetIdsIn(doc: DesignDocument): string[] {
+  const ids = doc.pages.flatMap((page) =>
+    page.elements.flatMap((el) => (el.type === "image" ? [el.assetId] : [])),
+  );
+  return [...new Set(ids)];
+}
