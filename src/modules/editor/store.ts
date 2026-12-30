@@ -1,0 +1,217 @@
+import { createStore, type StoreApi } from "zustand";
+import { clamp } from "@/lib/utils";
+import {
+  amend,
+  applyCommand,
+  cloneElements,
+  createHistory,
+  endGroup,
+  execute,
+  redo,
+  undo,
+  type Command,
+  type DesignDocument,
+  type DesignElement,
+  type ElementPatch,
+  type History,
+  type Page,
+  type StackMove,
+} from "@/modules/document";
+import { loadFonts, measureTextHeight } from "@/modules/rendering";
+import type { Guide } from "./snapping";
+import { fitText } from "./transform";
+
+export const ZOOM_MIN = 0.02;
+export const ZOOM_MAX = 8;
+
+interface View {
+  zoom: number;
+  panX: number;
+  panY: number;
+}
+
+export interface EditorState {
+  history: History;
+  selection: string[];
+  editingId: string | null;
+  view: View;
+  viewport: { width: number; height: number };
+  /** While true, the page is refitted whenever the canvas area changes size. */
+  fitted: boolean;
+  snapping: boolean;
+  guides: Guide[];
+
+  run(command: Command, group?: string): void;
+  endGroup(): void;
+  undo(): void;
+  redo(): void;
+
+  select(ids: string[]): void;
+  add(elements: DesignElement[]): void;
+  /** Changes selected, unlocked elements. The callback returns null for elements it does not apply to. */
+  patchSelection(patch: (el: DesignElement) => ElementPatch | null, group?: string): void;
+  patchElement(id: string, patch: ElementPatch, group?: string): void;
+  removeSelection(): void;
+  duplicateSelection(): void;
+  restackSelection(move: StackMove): void;
+
+  startEditing(id: string): void;
+  finishEditing(): void;
+
+  setViewport(width: number, height: number): void;
+  fit(): void;
+  panBy(dx: number, dy: number): void;
+  /** Zooms about a point on screen, by default the middle of the canvas area. */
+  zoomTo(zoom: number, at?: { x: number; y: number }): void;
+}
+
+export type EditorStore = StoreApi<EditorState>;
+
+/** Phase 1 edits the first page. The document format already allows more. */
+export const pageOf = (state: Pick<EditorState, "history">): Page => state.history.present.pages[0]!;
+
+export const selectedElements = (state: EditorState): DesignElement[] =>
+  pageOf(state).elements.filter((el) => state.selection.includes(el.id));
+
+function fitView(page: Page, viewport: EditorState["viewport"]): View {
+  const margin = 40;
+  const zoom = clamp(
+    Math.min((viewport.width - margin * 2) / page.width, (viewport.height - margin * 2) / page.height),
+    ZOOM_MIN,
+    ZOOM_MAX,
+  );
+  return {
+    zoom,
+    panX: (viewport.width - page.width * zoom) / 2,
+    panY: (viewport.height - page.height * zoom) / 2,
+  };
+}
+
+export function createEditorStore(document: DesignDocument): EditorStore {
+  return createStore<EditorState>()((set, get) => {
+    const pageId = () => pageOf(get()).id;
+
+    /** Moves to another history state, dropping references to elements that no longer exist. */
+    const travel = (step: (history: History) => History) => {
+      const history = step(get().history);
+      const ids = new Set(pageOf({ history }).elements.map((el) => el.id));
+      set((s) => ({
+        history,
+        selection: s.selection.filter((id) => ids.has(id)),
+        editingId: s.editingId && ids.has(s.editingId) ? s.editingId : null,
+      }));
+    };
+
+    /** Text measured before its font arrived may have the wrong height; correct it once fonts are ready. */
+    const settleText = async (ids: string[]) => {
+      const texts = () => pageOf(get()).elements.filter((el) => el.type === "text" && ids.includes(el.id));
+      await loadFonts(texts());
+      const patches: Record<string, ElementPatch> = {};
+      for (const el of texts()) {
+        if (el.type !== "text") continue;
+        const patch = fitText(el, { width: el.width }, measureTextHeight);
+        if (Math.abs((patch.height ?? 0) - el.height) > 0.01) patches[el.id] = patch;
+      }
+      if (Object.keys(patches).length === 0) return;
+      const command: Command = { type: "update-elements", pageId: pageId(), patches };
+      if (applyCommand(get().history.present, command) !== get().history.present) {
+        set((s) => ({ history: amend(s.history, command) }));
+      }
+    };
+
+    const patch = (
+      elements: DesignElement[],
+      make: (el: DesignElement) => ElementPatch | null,
+      group?: string,
+    ) => {
+      const patches: Record<string, ElementPatch> = {};
+      const texts: string[] = [];
+      for (const el of elements) {
+        const change = make(el);
+        if (!change) continue;
+        if (el.type === "text") texts.push(el.id);
+        patches[el.id] = el.type === "text" ? fitText(el, change, measureTextHeight) : change;
+      }
+      get().run({ type: "update-elements", pageId: pageId(), patches }, group);
+      if (texts.length) void settleText(texts);
+    };
+
+    const unlocked = () => selectedElements(get()).filter((el) => !el.locked);
+
+    return {
+      history: createHistory(document),
+      selection: [],
+      editingId: null,
+      view: { zoom: 1, panX: 0, panY: 0 },
+      viewport: { width: 0, height: 0 },
+      fitted: true,
+      snapping: true,
+      guides: [],
+
+      run: (command, group) => travel((history) => execute(history, command, group ?? null)),
+      endGroup: () => set((s) => ({ history: endGroup(s.history) })),
+      undo: () => travel(undo),
+      redo: () => travel(redo),
+
+      select(ids) {
+        if (get().editingId && !ids.includes(get().editingId!)) get().finishEditing();
+        set({ selection: ids });
+      },
+      add(elements) {
+        get().run({ type: "add-elements", pageId: pageId(), elements });
+        get().select(elements.map((el) => el.id));
+        void settleText(elements.map((el) => el.id));
+      },
+      patchSelection: (make, group) => patch(unlocked(), make, group),
+      patchElement: (id, change, group) =>
+        patch(pageOf(get()).elements.filter((el) => el.id === id), () => change, group),
+      removeSelection() {
+        const ids = unlocked().map((el) => el.id);
+        get().run({ type: "remove-elements", pageId: pageId(), ids });
+      },
+      duplicateSelection() {
+        const page = pageOf(get());
+        const offset = Math.round(Math.min(page.width, page.height) * 0.02);
+        const copies = cloneElements(selectedElements(get()), offset).map((el) => ({ ...el, locked: false }));
+        if (copies.length) get().add(copies);
+      },
+      restackSelection: (move) =>
+        get().run({ type: "restack-elements", pageId: pageId(), ids: get().selection, move }),
+
+      startEditing(id) {
+        get().endGroup();
+        set({ selection: [id], editingId: id });
+      },
+      finishEditing() {
+        const id = get().editingId;
+        if (!id) return;
+        const el = pageOf(get()).elements.find((e) => e.id === id);
+        if (el?.type === "text" && !el.text.trim()) {
+          get().run({ type: "remove-elements", pageId: pageId(), ids: [id] }, `text:${id}`);
+        }
+        get().endGroup();
+        set({ editingId: null });
+      },
+
+      setViewport(width, height) {
+        set((s) => ({
+          viewport: { width, height },
+          view: s.fitted ? fitView(pageOf(s), { width, height }) : s.view,
+        }));
+      },
+      fit: () => set((s) => ({ fitted: true, view: fitView(pageOf(s), s.viewport) })),
+      panBy: (dx, dy) =>
+        set((s) => ({ fitted: false, view: { ...s.view, panX: s.view.panX + dx, panY: s.view.panY + dy } })),
+      zoomTo: (target, at) =>
+        set(({ view, viewport }) => {
+          const zoom = clamp(target, ZOOM_MIN, ZOOM_MAX);
+          const { x, y } = at ?? { x: viewport.width / 2, y: viewport.height / 2 };
+          const ratio = zoom / view.zoom;
+          return {
+            fitted: false,
+            view: { zoom, panX: x - (x - view.panX) * ratio, panY: y - (y - view.panY) * ratio },
+          };
+        }),
+    };
+  });
+}

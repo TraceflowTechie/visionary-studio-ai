@@ -1,0 +1,44 @@
+# Test report
+
+Version 0.1.0, 2026-12-31, on Windows 10 with Node.js 26.
+
+| Check | Result |
+| --- | --- |
+| Type check, lint, production build | Pass |
+| Unit tests | 40 of 40 pass |
+| Browser tests, Chrome | 27 of 27 pass |
+| Browser tests, Firefox | 27 of 27 pass |
+| Browser tests, WebKit (Safari's engine) | 26 of 27 pass, 1 skipped |
+| Known vulnerabilities in runtime dependencies (`npm audit`) | 0 |
+
+Chrome was run on the final code. The Firefox and WebKit runs came just before a last change that only renamed a variable in the Layers panel.
+
+The skipped test is copy, cut and paste in WebKit. Playwright's WebKit build on Windows loses copied data even on a blank page, so this could not be tested.
+
+Automated accessibility checks (axe) found no problems on the dashboard, editor and download dialog in light and dark modes.
+
+## Performance
+
+256 elements on a page, headless Chrome, 4-thread test machine:
+
+| Action | 95% of frames within | Slowest frame |
+| --- | --- | --- |
+| Drag one element | 33 ms | 50 ms |
+| Drag all elements | 33 ms | 67 ms |
+
+This was a one-off measurement, not an automated test.
+
+## Defects found and fixed during testing
+
+- Safari's engine refused to store images and thumbnails. They are now stored as raw bytes.
+- Copy and paste failed in Firefox because it dropped the custom clipboard format.
+- Dragging stalled with many elements because the whole Layers panel was redrawn on every movement.
+- Space-to-pan did not work after clicking a toolbar button.
+- Dashboard navigation links stretched to fill the sidebar.
+- The editor had no page heading, and two sections shared a name for screen readers.
+
+## Not tested
+
+- Safari and Edge themselves, macOS, touch devices, and screen readers
+- Behaviour when browser storage is full
+- Dropping image files onto the canvas, and pasting images copied from other programs

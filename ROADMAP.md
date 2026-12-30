@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: draft, awaiting approval. A phase starts only after the owner approves it.
+Status: Phase 1 complete; Phase 2 has not started. A phase starts only after the owner approves it.
 
 ## Phase 1: Minimum viable product
 

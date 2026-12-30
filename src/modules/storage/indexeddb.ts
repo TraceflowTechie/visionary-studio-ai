@@ -10,16 +10,31 @@ import {
   type Storage,
 } from "./types";
 
+/** Files are stored as raw bytes, because Safari can refuse to store Blobs (in private windows, for example). */
+interface StoredFile {
+  type: string;
+  bytes: ArrayBuffer;
+}
+type StoredSummary = Omit<DesignSummary, "thumbnail"> & { thumbnail: StoredFile | null };
+type StoredAsset = Omit<Asset, "blob"> & { file: StoredFile };
+
+const toStored = async (blob: Blob): Promise<StoredFile> => ({ type: blob.type, bytes: await blob.arrayBuffer() });
+const toBlob = (file: StoredFile) => new Blob([file.bytes], { type: file.type });
+const toSummary = (stored: StoredSummary): DesignSummary => ({
+  ...stored,
+  thumbnail: stored.thumbnail && toBlob(stored.thumbnail),
+});
+
 interface StudioDB extends DBSchema {
   /** Summaries are separate from documents so the dashboard can list designs without loading them. */
-  designs: { key: string; value: DesignSummary };
+  designs: { key: string; value: StoredSummary };
   /** Raw JSON: it is migrated and validated on every read. */
   documents: { key: string; value: { id: string; data: unknown } };
   projects: { key: string; value: Project };
-  assets: { key: string; value: Asset };
+  assets: { key: string; value: StoredAsset };
 }
 
-function open(name: string): Promise<IDBPDatabase<StudioDB>> {
+function open(name: string, onClose: () => void): Promise<IDBPDatabase<StudioDB>> {
   return openDB<StudioDB>(name, 1, {
     upgrade(db) {
       db.createObjectStore("designs", { keyPath: "id" });
@@ -30,7 +45,9 @@ function open(name: string): Promise<IDBPDatabase<StudioDB>> {
     blocking(_current, _blocked, event) {
       // Let a newer version of the app in another tab upgrade the database.
       (event.target as IDBDatabase).close();
+      onClose();
     },
+    terminated: onClose,
   });
 }
 
@@ -55,14 +72,17 @@ function collectAssetIds(value: unknown, into: Set<string>): Set<string> {
 export function createIndexedDbStorage(name = "visionary-studio"): Storage {
   let connection: Promise<IDBPDatabase<StudioDB>> | null = null;
   const database = () => {
-    connection ??= open(name).catch((error) => {
+    const reset = () => {
       connection = null;
+    };
+    connection ??= open(name, reset).catch((error) => {
+      reset();
       throw error;
     });
     return connection;
   };
 
-  async function patchSummary(id: string, patch: (summary: DesignSummary) => DesignSummary) {
+  async function patchSummary(id: string, patch: (summary: StoredSummary) => StoredSummary) {
     const tx = (await database()).transaction("designs", "readwrite");
     const summary = await tx.store.get(id);
     if (summary) await tx.store.put(patch(summary));
@@ -74,7 +94,7 @@ export function createIndexedDbStorage(name = "visionary-studio"): Storage {
     designs: {
       async list() {
         const designs = await (await database()).getAll("designs");
-        return designs.sort((a, b) => b.updatedAt - a.updatedAt);
+        return designs.sort((a, b) => b.updatedAt - a.updatedAt).map(toSummary);
       },
 
       async load(id) {
@@ -84,12 +104,12 @@ export function createIndexedDbStorage(name = "visionary-studio"): Storage {
           tx.objectStore("documents").get(id),
         ]);
         if (!summary || !record) return null;
-        return { summary, result: parseDocument(record.data) };
+        return { summary: toSummary(summary), result: parseDocument(record.data) };
       },
 
       async create(document, projectId = null) {
         const now = Date.now();
-        const summary: DesignSummary = {
+        const summary = {
           id: document.id,
           ...fieldsFrom(document),
           createdAt: now,
@@ -137,8 +157,10 @@ export function createIndexedDbStorage(name = "visionary-studio"): Storage {
 
       update: (id, patch) => patchSummary(id, (summary) => ({ ...summary, ...patch })),
 
-      setThumbnail: (id, thumbnail, revision) =>
-        patchSummary(id, (summary) => ({ ...summary, thumbnail, thumbnailRevision: revision })),
+      async setThumbnail(id, blob, revision) {
+        const thumbnail = await toStored(blob);
+        await patchSummary(id, (summary) => ({ ...summary, thumbnail, thumbnailRevision: revision }));
+      },
 
       async delete(id) {
         const tx = (await database()).transaction(["designs", "documents", "assets"], "readwrite");
@@ -184,13 +206,17 @@ export function createIndexedDbStorage(name = "visionary-studio"): Storage {
     },
 
     assets: {
-      async add(asset) {
-        const record: Asset = { ...asset, id: createId(), createdAt: Date.now() };
-        await (await database()).add("assets", record);
-        return record;
+      async add({ blob, ...details }) {
+        const record = { ...details, id: createId(), createdAt: Date.now() };
+        const file = await toStored(blob);
+        await (await database()).add("assets", { ...record, file });
+        return { ...record, blob };
       },
       async get(id) {
-        return (await (await database()).get("assets", id)) ?? null;
+        const stored = await (await database()).get("assets", id);
+        if (!stored) return null;
+        const { file, ...details } = stored;
+        return { ...details, blob: toBlob(file) };
       },
     },
   };

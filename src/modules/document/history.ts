@@ -26,6 +26,12 @@ export function execute(history: History, command: Command, group: string | null
   return { past: [...history.past, history.present].slice(-LIMIT), present, future: [], group };
 }
 
+/** Applies a follow-up correction, such as a text height once its font has loaded, without an undo step. */
+export const amend = (history: History, command: Command): History => ({
+  ...history,
+  present: applyCommand(history.present, command),
+});
+
 export const endGroup = (history: History): History =>
   history.group === null ? history : { ...history, group: null };
 

@@ -108,7 +108,7 @@ export type DesignElement = z.infer<typeof elementSchema>;
 export type Page = z.infer<typeof pageSchema>;
 export type DesignDocument = z.infer<typeof documentSchema>;
 
-type AnyElementProps = Omit<TextElement, "type"> &
+type AnyElementProps = Omit<TextElement, "type" | "fill"> &
   Omit<ImageElement, "type"> &
   Omit<ShapeElement, "type" | "fill" | "stroke"> &
   Omit<LineElement, "type" | "stroke"> & { fill: string | null; stroke: string | null };

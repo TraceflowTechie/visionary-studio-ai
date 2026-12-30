@@ -90,6 +90,20 @@ describe("designs", () => {
   });
 });
 
+it("returns images and thumbnails exactly as stored", async () => {
+  const asset = await addAsset();
+  const loaded = await storage.assets.get(asset.id);
+  expect(loaded).toMatchObject({ name: "a", mimeType: "image/png" });
+  expect(await loaded!.blob.text()).toBe("x");
+  const doc = createDocument("A", 100, 100);
+  await storage.designs.create(doc);
+  await storage.designs.setThumbnail(doc.id, new Blob(["thumb"], { type: "image/png" }), 1);
+  const [summary] = await storage.designs.list();
+  expect(summary).toMatchObject({ thumbnailRevision: 1 });
+  expect(summary!.thumbnail!.type).toBe("image/png");
+  expect(await summary!.thumbnail!.text()).toBe("thumb");
+});
+
 describe("projects", () => {
   it("keeps the designs of a deleted project", async () => {
     const project = await storage.projects.create("Launch");

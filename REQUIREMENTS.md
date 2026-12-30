@@ -1,6 +1,6 @@
 # Product Requirements: Visionary Studio AI
 
-Status: draft, awaiting approval. The master instructions in `claude.md` take precedence over this file.
+Status: approved for Phase 1. The master instructions in `claude.md` take precedence over this file.
 
 ## 1. Purpose
 

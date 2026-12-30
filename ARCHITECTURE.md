@@ -1,6 +1,6 @@
 # Architecture
 
-Status: proposed, awaiting approval. Nothing here is implemented yet.
+Status: approved and implemented for Phase 1.
 
 ## 1. Governing principle
 
@@ -18,7 +18,7 @@ The design document is plain, versioned JSON and is the only source of truth. Th
 | Local storage | IndexedDB through `idb` | Holds image blobs; localStorage is too small |
 | Tests | Vitest, Playwright | Unit and real-browser coverage |
 
-All are free under MIT, ISC or Apache-2.0 licences. TypeScript 7 is very recent: if Next.js or the lint tooling does not support it, pin the newest supported version.
+All are free under MIT, ISC or Apache-2.0 licences. TypeScript is pinned to 6.0 because the current lint tooling does not support 7.
 
 ## 3. Fabric.js or Konva.js
 
@@ -79,3 +79,11 @@ Limits: data stays in one browser profile, and clearing site data deletes it. De
 ## 8. Security
 
 Uploads are checked by file signature, size and decoded dimensions. SVG upload is excluded in Phase 1 because SVG can carry scripts. Imported design files are validated before use. There is no login in Phase 1, and the interface will not imply one.
+
+## 9. Points to know before changing the editor
+
+- `rendering/describe.ts` is the only place that decides how an element looks. The canvas, exports and thumbnails all use it.
+- An element's `x` and `y` are its unrotated top-left corner. Rotation is about its centre.
+- Resizing on the canvas is converted to a real size at once, so no scale is ever stored.
+- Text height is always measured, never set by the user. It is measured again when a font finishes loading, without adding an undo step.
+- Autosave never overwrites a newer revision. It stops and asks the user.
