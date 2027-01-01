@@ -6,12 +6,14 @@ Database `visionary-studio`, version 1. Defined in `src/modules/storage/indexedd
 
 | Store | Contents |
 | --- | --- |
-| `designs` | Summary: name, width, height, createdAt, updatedAt, starred, projectId, trashedAt, revision, thumbnail, thumbnailRevision |
+| `designs` | Summary: name, width, height, pageCount, createdAt, updatedAt, starred, projectId, trashedAt, revision, thumbnail, thumbnailRevision |
 | `documents` | `{ id, data }`, where `data` is the versioned design JSON described in `ARCHITECTURE.md` |
 | `projects` | id, name, createdAt |
 | `assets` | id, name, mimeType, width, height, file, createdAt |
 
 Images and thumbnails are stored as `{ type, bytes }`, not as Blobs, because Safari can refuse to store Blobs.
+
+`width` and `height` are those of the first page. `pageCount` is missing from designs last saved by version 0.1.0 and is then read as 1.
 
 Rules:
 

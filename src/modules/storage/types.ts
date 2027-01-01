@@ -5,6 +5,7 @@ export interface DesignSummary {
   name: string;
   width: number;
   height: number;
+  pageCount: number;
   createdAt: number;
   updatedAt: number;
   starred: boolean;

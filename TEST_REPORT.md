@@ -1,6 +1,24 @@
 # Test report
 
-Version 0.1.0, 2026-12-31, on Windows 10 with Node.js 26.
+## Phase 2, milestone 1 (pages), 2027-01-02
+
+| Check | Result |
+| --- | --- |
+| Type check, lint, production build | Pass |
+| Unit tests | 47 of 47 pass |
+| Browser tests, Chrome | 35 of 35 pass |
+| Browser tests, Firefox | 35 of 35 pass |
+| Browser tests, WebKit | 34 of 35 pass, 1 skipped (clipboard, see below) |
+
+The full run had two WebKit timeouts, both traced to the tests and not the app. The accessibility scan needed more time on a busy machine. The page test opened a menu straight after a drag, and Playwright's WebKit loses the first `pointerdown` after any drag, even on a blank page. That test is now two tests. The changed tests were then re-run in all three browsers; the application code did not change.
+
+30 pages of 20 elements each, headless Chrome, one-off measurement: dragging kept 95% of frames within 17 ms, switching pages within 50 ms, and the design reopened in 0.7 seconds.
+
+Not tested: touch devices, real Safari, and designs of more than 30 pages.
+
+## Phase 1, version 0.1.0, 2026-12-31
+
+On Windows 10 with Node.js 26.
 
 | Check | Result |
 | --- | --- |
@@ -17,7 +35,7 @@ The skipped test is copy, cut and paste in WebKit. Playwright's WebKit build on 
 
 Automated accessibility checks (axe) found no problems on the dashboard, editor and download dialog in light and dark modes.
 
-## Performance
+### Performance
 
 256 elements on a page, headless Chrome, 4-thread test machine:
 
@@ -28,7 +46,7 @@ Automated accessibility checks (axe) found no problems on the dashboard, editor 
 
 This was a one-off measurement, not an automated test.
 
-## Defects found and fixed during testing
+### Defects found and fixed during testing
 
 - Safari's engine refused to store images and thumbnails. They are now stored as raw bytes.
 - Copy and paste failed in Firefox because it dropped the custom clipboard format.
@@ -37,7 +55,7 @@ This was a one-off measurement, not an automated test.
 - Dashboard navigation links stretched to fill the sidebar.
 - The editor had no page heading, and two sections shared a name for screen readers.
 
-## Not tested
+### Not tested
 
 - Safari and Edge themselves, macOS, touch devices, and screen readers
 - Behaviour when browser storage is full

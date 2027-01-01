@@ -86,4 +86,5 @@ Uploads are checked by file signature, size and decoded dimensions. SVG upload i
 - An element's `x` and `y` are its unrotated top-left corner. Rotation is about its centre.
 - Resizing on the canvas is converted to a real size at once, so no scale is ever stored.
 - Text height is always measured, never set by the user. It is measured again when a font finishes loading, without adding an undo step.
+- The editor shows one page at a time (`pageId` in `editor/store.ts`). Use `pageOf(state)` for the current page, and give commands an explicit page ID.
 - Autosave never overwrites a newer revision. It stops and asks the user.

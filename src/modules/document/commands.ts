@@ -1,4 +1,5 @@
-import type { DesignDocument, DesignElement, ElementPatch, Page } from "./schema";
+import { resizePage } from "./resize";
+import { MAX_PAGES, type DesignDocument, type DesignElement, type ElementPatch, type Page } from "./schema";
 
 export type StackMove = "forward" | "backward" | "front" | "back";
 
@@ -10,7 +11,32 @@ export type Command =
   /** index is the element's final position in the page's element array. */
   | { type: "move-element"; pageId: string; id: string; index: number }
   | { type: "update-page"; pageId: string; patch: Partial<Pick<Page, "background">> }
+  | { type: "add-page"; page: Page; index: number }
+  /** A design always keeps at least one page, so removing the last one does nothing. */
+  | { type: "remove-page"; pageId: string }
+  /** index is the page's final position. */
+  | { type: "move-page"; pageId: string; index: number }
+  | { type: "resize-pages"; pageIds: string[]; width: number; height: number; scaleContent: boolean }
   | { type: "rename-document"; name: string };
+
+type PageListCommand = Extract<Command, { type: "add-page" | "remove-page" | "move-page" | "resize-pages" }>;
+
+function applyToPages(pages: Page[], command: PageListCommand): Page[] {
+  switch (command.type) {
+    case "add-page":
+      return pages.length < MAX_PAGES ? pages.toSpliced(command.index, 0, command.page) : pages;
+    case "remove-page":
+      return pages.length > 1 ? pages.filter((p) => p.id !== command.pageId) : pages;
+    case "move-page": {
+      const page = pages.find((p) => p.id === command.pageId);
+      return page ? pages.filter((p) => p !== page).toSpliced(command.index, 0, page) : pages;
+    }
+    case "resize-pages":
+      return pages.map((p) =>
+        command.pageIds.includes(p.id) ? resizePage(p, command.width, command.height, command.scaleContent) : p,
+      );
+  }
+}
 
 function differs(element: DesignElement, patch: ElementPatch): boolean {
   return Object.entries(patch).some(([key, value]) => element[key as keyof DesignElement] !== value);
@@ -68,6 +94,16 @@ export function applyCommand(doc: DesignDocument, command: Command): DesignDocum
   if (command.type === "rename-document") {
     const name = command.name.trim().slice(0, 200);
     return name && name !== doc.name ? { ...doc, name } : doc;
+  }
+  if (
+    command.type === "add-page" ||
+    command.type === "remove-page" ||
+    command.type === "move-page" ||
+    command.type === "resize-pages"
+  ) {
+    const pages = applyToPages(doc.pages, command);
+    const changed = pages.length !== doc.pages.length || pages.some((p, i) => p !== doc.pages[i]);
+    return changed ? { ...doc, pages } : doc;
   }
   const page = doc.pages.find((p) => p.id === command.pageId);
   if (!page) return doc;

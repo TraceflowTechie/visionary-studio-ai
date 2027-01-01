@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: Phase 1 complete; Phase 2 has not started. A phase starts only after the owner approves it.
+Status: Phase 1 complete; Phase 2 in progress (approved 2027-01-02). A phase starts only after the owner approves it.
 
 ## Phase 1: Minimum viable product
 
@@ -16,7 +16,17 @@ Status: Phase 1 complete; Phase 2 has not started. A phase starts only after the
 Cloud authentication is deferred until a database is approved.
 
 ## Phase 2: Professional design platform
-Cloud accounts and database (needs approval), templates, multipage interface, advanced text and image editing, brand kits, PDF and 4K export, presentations.
+
+| Milestone | Deliverable | Status |
+| --- | --- | --- |
+| M1 Pages | Page management, page resizing, page strip | Done |
+| M2 Images | Crop, flip, frames and masks, adjustments, filters, shadows (format version 2) | Next |
+| M3 Text and grouping | Outline, shadow, gradient, curved text, grouping, align and distribute, rulers and guides | Planned |
+| M4 Export | Page selection, PDF, WEBP, SVG, 4K | Planned |
+| M5 Templates | Searchable library, save as template | Planned |
+| M6 Brand kits | Logos, colours, fonts, templates | Planned |
+| M7 Presentations | Slide templates, notes, charts, tables, transitions, presenting, PowerPoint export | Planned |
+| M8 Accounts and cloud sync | Login, private storage, moving browser designs | Needs a provider decision |
 
 ## Phase 3: AI integration
 Provider-independent AI layer, image generation, design assistant, background removal, writing assistant, layout suggestions.

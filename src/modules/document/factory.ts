@@ -13,12 +13,16 @@ import {
 
 export const DEFAULT_FONT = "Inter Variable";
 
+export function createPage(width: number, height: number, background = "#ffffff"): Page {
+  return { id: createId(), width, height, background, elements: [] };
+}
+
 export function createDocument(name: string, width: number, height: number): DesignDocument {
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     id: createId(),
     name,
-    pages: [{ id: createId(), width, height, background: "#ffffff", elements: [] }],
+    pages: [createPage(width, height)],
   };
 }
 
@@ -106,6 +110,17 @@ export function cloneElements(elements: DesignElement[], offset: number): Design
   return elements.map((el) => ({ ...el, id: createId(), x: el.x + offset, y: el.y + offset }));
 }
 
+/** A copy of a page with new IDs throughout, optionally pointing at different assets. */
+export function clonePage(page: Page, assetIds: ReadonlyMap<string, string> = new Map()): Page {
+  return {
+    ...page,
+    id: createId(),
+    elements: cloneElements(page.elements, 0).map((el) =>
+      el.type === "image" ? { ...el, assetId: assetIds.get(el.assetId) ?? el.assetId } : el,
+    ),
+  };
+}
+
 /** A copy of a design with new IDs throughout, optionally pointing at different assets. */
 export function cloneDocument(
   doc: DesignDocument,
@@ -116,13 +131,7 @@ export function cloneDocument(
     ...doc,
     id: createId(),
     name,
-    pages: doc.pages.map((page) => ({
-      ...page,
-      id: createId(),
-      elements: cloneElements(page.elements, 0).map((el) =>
-        el.type === "image" ? { ...el, assetId: assetIds.get(el.assetId) ?? el.assetId } : el,
-      ),
-    })),
+    pages: doc.pages.map((page) => clonePage(page, assetIds)),
   };
 }
 

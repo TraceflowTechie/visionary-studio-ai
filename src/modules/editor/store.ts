@@ -4,7 +4,9 @@ import {
   amend,
   applyCommand,
   cloneElements,
+  clonePage,
   createHistory,
+  createPage,
   endGroup,
   execute,
   redo,
@@ -32,6 +34,8 @@ interface View {
 
 export interface EditorState {
   history: History;
+  /** The page being edited. */
+  pageId: string;
   selection: string[];
   editingId: string | null;
   view: View;
@@ -55,6 +59,12 @@ export interface EditorState {
   duplicateSelection(): void;
   restackSelection(move: StackMove): void;
 
+  goToPage(id: string): void;
+  /** Adds a blank page after the current one, with the same size and background. */
+  addPage(): void;
+  duplicatePage(id: string): void;
+  resizePages(pageIds: string[], width: number, height: number, scaleContent: boolean): void;
+
   startEditing(id: string): void;
   finishEditing(): void;
 
@@ -67,8 +77,22 @@ export interface EditorState {
 
 export type EditorStore = StoreApi<EditorState>;
 
-/** Phase 1 edits the first page. The document format already allows more. */
-export const pageOf = (state: Pick<EditorState, "history">): Page => state.history.present.pages[0]!;
+export function pageOf({ history, pageId }: Pick<EditorState, "history" | "pageId">): Page {
+  const { pages } = history.present;
+  return pages.find((page) => page.id === pageId) ?? pages[0]!;
+}
+
+/** The page to show after an undo or redo: the one it changed, or the nearest one left if that is gone. */
+function pageAfter(before: DesignDocument, after: DesignDocument, pageId: string): string {
+  const old = new Map(before.pages.map((page) => [page.id, page]));
+  const current = after.pages.find((page) => page.id === pageId);
+  if (current && current !== old.get(pageId)) return pageId;
+  const changed = after.pages.find((page) => page !== old.get(page.id));
+  if (changed) return changed.id;
+  if (current) return pageId;
+  const index = before.pages.findIndex((page) => page.id === pageId);
+  return after.pages[clamp(index, 0, after.pages.length - 1)]!.id;
+}
 
 export const selectedElements = (state: EditorState): DesignElement[] =>
   pageOf(state).elements.filter((el) => state.selection.includes(el.id));
@@ -91,31 +115,52 @@ export function createEditorStore(document: DesignDocument): EditorStore {
   return createStore<EditorState>()((set, get) => {
     const pageId = () => pageOf(get()).id;
 
+    /** Fits the page again if it was fitted, or if it is not the size that was on screen. */
+    const viewFor = (s: EditorState, next: Page): Partial<EditorState> => {
+      const previous = pageOf(s);
+      const sameSize = previous.width === next.width && previous.height === next.height;
+      return s.fitted || !sameSize ? { fitted: true, view: fitView(next, s.viewport) } : {};
+    };
+
     /** Moves to another history state, dropping references to elements that no longer exist. */
-    const travel = (step: (history: History) => History) => {
+    const travel = (step: (history: History) => History, follow = false) => {
+      const before = get().history.present;
       const history = step(get().history);
-      const ids = new Set(pageOf({ history }).elements.map((el) => el.id));
+      if (history === get().history) return;
+      const stillThere = history.present.pages.some((page) => page.id === get().pageId);
+      const pageId =
+        follow || !stillThere ? pageAfter(before, history.present, get().pageId) : get().pageId;
+      const page = pageOf({ history, pageId });
+      const ids = new Set(page.elements.map((el) => el.id));
       set((s) => ({
+        ...(page.id !== s.pageId || page.width !== pageOf(s).width || page.height !== pageOf(s).height
+          ? viewFor(s, page)
+          : {}),
         history,
+        pageId,
         selection: s.selection.filter((id) => ids.has(id)),
         editingId: s.editingId && ids.has(s.editingId) ? s.editingId : null,
       }));
     };
 
     /** Text measured before its font arrived may have the wrong height; correct it once fonts are ready. */
-    const settleText = async (ids: string[]) => {
-      const texts = () => pageOf(get()).elements.filter((el) => el.type === "text" && ids.includes(el.id));
-      await loadFonts(texts());
-      const patches: Record<string, ElementPatch> = {};
-      for (const el of texts()) {
-        if (el.type !== "text") continue;
-        const patch = fitText(el, { width: el.width }, measureTextHeight);
-        if (Math.abs((patch.height ?? 0) - el.height) > 0.01) patches[el.id] = patch;
-      }
-      if (Object.keys(patches).length === 0) return;
-      const command: Command = { type: "update-elements", pageId: pageId(), patches };
-      if (applyCommand(get().history.present, command) !== get().history.present) {
-        set((s) => ({ history: amend(s.history, command) }));
+    const settleText = async (elementIds: string[]) => {
+      const ids = new Set(elementIds);
+      const { pages } = get().history.present;
+      await loadFonts(pages.flatMap((page) => page.elements.filter((el) => ids.has(el.id))));
+      // The user may have moved to another page, or edited, while the fonts were loading.
+      for (const page of get().history.present.pages) {
+        const patches: Record<string, ElementPatch> = {};
+        for (const el of page.elements) {
+          if (el.type !== "text" || !ids.has(el.id)) continue;
+          const patch = fitText(el, { width: el.width }, measureTextHeight);
+          if (Math.abs((patch.height ?? 0) - el.height) > 0.01) patches[el.id] = patch;
+        }
+        if (Object.keys(patches).length === 0) continue;
+        const command: Command = { type: "update-elements", pageId: page.id, patches };
+        if (applyCommand(get().history.present, command) !== get().history.present) {
+          set((s) => ({ history: amend(s.history, command) }));
+        }
       }
     };
 
@@ -140,6 +185,7 @@ export function createEditorStore(document: DesignDocument): EditorStore {
 
     return {
       history: createHistory(document),
+      pageId: document.pages[0]!.id,
       selection: [],
       editingId: null,
       view: { zoom: 1, panX: 0, panY: 0 },
@@ -150,8 +196,8 @@ export function createEditorStore(document: DesignDocument): EditorStore {
 
       run: (command, group) => travel((history) => execute(history, command, group ?? null)),
       endGroup: () => set((s) => ({ history: endGroup(s.history) })),
-      undo: () => travel(undo),
-      redo: () => travel(redo),
+      undo: () => travel(undo, true),
+      redo: () => travel(redo, true),
 
       select(ids) {
         if (get().editingId && !ids.includes(get().editingId!)) get().finishEditing();
@@ -177,6 +223,35 @@ export function createEditorStore(document: DesignDocument): EditorStore {
       },
       restackSelection: (move) =>
         get().run({ type: "restack-elements", pageId: pageId(), ids: get().selection, move }),
+
+      goToPage(id) {
+        const page = get().history.present.pages.find((p) => p.id === id);
+        if (!page || id === get().pageId) return;
+        get().finishEditing();
+        get().endGroup();
+        set((s) => ({ ...viewFor(s, page), pageId: id, selection: [], guides: [] }));
+      },
+      addPage() {
+        const current = pageOf(get());
+        const page = createPage(current.width, current.height, current.background);
+        const index = get().history.present.pages.indexOf(current) + 1;
+        get().run({ type: "add-page", page, index });
+        get().goToPage(page.id);
+      },
+      duplicatePage(id) {
+        get().finishEditing();
+        const { pages } = get().history.present;
+        const index = pages.findIndex((p) => p.id === id);
+        if (index < 0) return;
+        const page = clonePage(pages[index]!);
+        get().run({ type: "add-page", page, index: index + 1 });
+        get().goToPage(page.id);
+      },
+      resizePages(pageIds, width, height, scaleContent) {
+        get().run({ type: "resize-pages", pageIds, width, height, scaleContent });
+        const resized = get().history.present.pages.filter((p) => pageIds.includes(p.id));
+        void settleText(resized.flatMap((p) => p.elements.map((el) => el.id)));
+      },
 
       startEditing(id) {
         get().endGroup();

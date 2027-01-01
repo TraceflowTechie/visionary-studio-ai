@@ -152,7 +152,7 @@ export function Canvas() {
   const startDrag = useCallback(
     (event: PointerEvent, onClick: () => void) => {
       const state = store.getState();
-      const { elements, width, height } = pageOf(state);
+      const { id: pageId, elements, width, height } = pageOf(state);
       const moving = elements.filter((el) => state.selection.includes(el.id) && !el.locked);
       const start = unionOf(moving.map(boundsOf));
       const targets: Box[] = [
@@ -188,7 +188,7 @@ export function Canvas() {
           store.setState({ guides });
           const patches: Record<string, ElementPatch> = {};
           for (const el of moving) patches[el.id] = { x: el.x + dx, y: el.y + dy };
-          current.run({ type: "update-elements", pageId: pageOf(current).id, patches }, "drag");
+          current.run({ type: "update-elements", pageId, patches }, "drag");
         },
         () => {
           store.setState({ guides: [] });

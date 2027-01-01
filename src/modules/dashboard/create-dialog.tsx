@@ -3,15 +3,12 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { PAGE_MAX, PAGE_MIN } from "@/modules/document";
-import { PRESETS, type Preset } from "./presets";
-
-const valid = (value: string) => /^\d+$/.test(value) && +value >= PAGE_MIN && +value <= PAGE_MAX;
+import { isPageSize, PAGE_MAX, PAGE_MIN, PRESETS, type Preset } from "@/modules/document";
 
 export function CreateDialog({ onCreate, onClose }: { onCreate: (preset: Preset) => void; onClose: () => void }) {
   const [width, setWidth] = useState("1080");
   const [height, setHeight] = useState("1080");
-  const ok = valid(width) && valid(height);
+  const ok = isPageSize(width) && isPageSize(height);
   return (
     <Dialog title="Create a design" onClose={onClose} className="max-w-lg">
       <form
@@ -24,11 +21,11 @@ export function CreateDialog({ onCreate, onClose }: { onCreate: (preset: Preset)
         <div className="flex items-end gap-2">
           <label className="flex-1">
             <span className="mb-1 block text-xs text-muted">Width (px)</span>
-            <Input autoFocus inputMode="numeric" value={width} aria-invalid={!valid(width)} onChange={(e) => setWidth(e.target.value)} />
+            <Input autoFocus inputMode="numeric" value={width} aria-invalid={!isPageSize(width)} onChange={(e) => setWidth(e.target.value)} />
           </label>
           <label className="flex-1">
             <span className="mb-1 block text-xs text-muted">Height (px)</span>
-            <Input inputMode="numeric" value={height} aria-invalid={!valid(height)} onChange={(e) => setHeight(e.target.value)} />
+            <Input inputMode="numeric" value={height} aria-invalid={!isPageSize(height)} onChange={(e) => setHeight(e.target.value)} />
           </label>
           <Button type="submit" variant="primary" disabled={!ok}>
             Create

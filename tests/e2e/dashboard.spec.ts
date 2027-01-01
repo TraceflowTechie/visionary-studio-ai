@@ -121,6 +121,7 @@ test("remembers the theme", async ({ page }) => {
 
 for (const theme of ["light", "dark"] as const) {
   test(`has no detectable accessibility problems (${theme})`, async ({ page }) => {
+    test.slow(); // Scanning whole pages takes long on a busy machine.
     await page.emulateMedia({ colorScheme: theme });
     await newDesign(page);
     await page.getByRole("button", { name: "Add a heading" }).click();

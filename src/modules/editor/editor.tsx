@@ -17,6 +17,7 @@ import { Canvas } from "./canvas";
 import { EditorContext, useEditor, useEditorStore } from "./context";
 import { DownloadDialog } from "./download-dialog";
 import { Layers } from "./layers";
+import { PageStrip } from "./page-strip";
 import { Properties } from "./properties";
 import { createEditorStore } from "./store";
 import { Tools } from "./tools";
@@ -81,6 +82,7 @@ function Workspace({ summary, document, onReload }: { summary: DesignSummary; do
   const canUndo = useEditor((s) => s.history.past.length > 0);
   const canRedo = useEditor((s) => s.history.future.length > 0);
   const current = useEditor((s) => s.history.present);
+  const pageId = useEditor((s) => s.pageId);
   useShortcuts();
 
   const [saver] = useState(() =>
@@ -161,9 +163,12 @@ function Workspace({ summary, document, onReload }: { summary: DesignSummary; do
       )}
       <div className="flex min-h-0 flex-1">
         <Tools />
-        <main className="relative flex min-w-0 flex-1">
-          <Canvas />
-          <ViewControls />
+        <main className="flex min-w-0 flex-1 flex-col">
+          <div className="relative flex min-h-0 flex-1">
+            <Canvas />
+            <ViewControls />
+          </div>
+          <PageStrip />
         </main>
         <aside aria-label="Properties and layers" className="flex w-72 shrink-0 flex-col border-l border-line bg-surface">
           <div className="min-h-0 overflow-y-auto">
@@ -172,7 +177,7 @@ function Workspace({ summary, document, onReload }: { summary: DesignSummary; do
           <Layers />
         </aside>
       </div>
-      {downloading && <DownloadDialog document={current} onClose={() => setDownloading(false)} />}
+      {downloading && <DownloadDialog document={current} pageId={pageId} onClose={() => setDownloading(false)} />}
       {leaving && (
         <ConfirmDialog
           title="Leave without saving?"

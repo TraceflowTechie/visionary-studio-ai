@@ -11,12 +11,11 @@ import { Input } from "@/components/ui/input";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { toast, toastError } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { cloneDocument, createDocument } from "@/modules/document";
+import { cloneDocument, createDocument, PRESETS, type Preset } from "@/modules/document";
 import { DESIGN_FILE_EXTENSION, importDesignFile } from "@/modules/export";
 import { getStorage, type DesignSummary, type Project } from "@/modules/storage";
 import { CreateDialog } from "./create-dialog";
 import { DesignItem, type DesignActions } from "./design-item";
-import { PRESETS, type Preset } from "./presets";
 import { useLibrary } from "./use-library";
 
 type DialogState =

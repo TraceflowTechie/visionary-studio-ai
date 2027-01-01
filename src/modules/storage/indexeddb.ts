@@ -15,13 +15,18 @@ interface StoredFile {
   type: string;
   bytes: ArrayBuffer;
 }
-type StoredSummary = Omit<DesignSummary, "thumbnail"> & { thumbnail: StoredFile | null };
+type StoredSummary = Omit<DesignSummary, "thumbnail" | "pageCount"> & {
+  thumbnail: StoredFile | null;
+  /** Missing from designs last saved before multiple pages were supported. */
+  pageCount?: number;
+};
 type StoredAsset = Omit<Asset, "blob"> & { file: StoredFile };
 
 const toStored = async (blob: Blob): Promise<StoredFile> => ({ type: blob.type, bytes: await blob.arrayBuffer() });
 const toBlob = (file: StoredFile) => new Blob([file.bytes], { type: file.type });
 const toSummary = (stored: StoredSummary): DesignSummary => ({
   ...stored,
+  pageCount: stored.pageCount ?? 1,
   thumbnail: stored.thumbnail && toBlob(stored.thumbnail),
 });
 
@@ -53,7 +58,7 @@ function open(name: string, onClose: () => void): Promise<IDBPDatabase<StudioDB>
 
 function fieldsFrom(doc: DesignDocument) {
   const page = doc.pages[0]!;
-  return { name: doc.name, width: page.width, height: page.height };
+  return { name: doc.name, width: page.width, height: page.height, pageCount: doc.pages.length };
 }
 
 /** Finds asset references in raw data, including documents this version cannot validate. */

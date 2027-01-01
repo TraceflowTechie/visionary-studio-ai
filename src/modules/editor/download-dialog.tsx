@@ -9,18 +9,20 @@ import { createDesignFile, DESIGN_FILE_EXTENSION, downloadBlob, exportImage, saf
 import { outputSize } from "@/modules/rendering";
 import { SliderField } from "./fields";
 
-export function DownloadDialog({ document, onClose }: { document: DesignDocument; onClose: () => void }) {
+export function DownloadDialog({ document, pageId, onClose }: { document: DesignDocument; pageId: string; onClose: () => void }) {
   const [format, setFormat] = useState<"png" | "jpg" | "design">("png");
   const [scale, setScale] = useState(1);
   const [transparent, setTransparent] = useState(false);
   const [quality, setQuality] = useState(90);
   const [busy, setBusy] = useState(false);
-  const page = document.pages[0]!;
+  const index = Math.max(0, document.pages.findIndex((p) => p.id === pageId));
+  const page = document.pages[index]!;
+  const several = document.pages.length > 1;
 
   const download = async () => {
     setBusy(true);
     try {
-      const name = safeFileName(document.name);
+      const name = safeFileName(document.name) + (several && format !== "design" ? ` - page ${index + 1}` : "");
       if (format === "design") downloadBlob(await createDesignFile(document), name + DESIGN_FILE_EXTENSION);
       else if (format === "png") downloadBlob(await exportImage(page, { format, scale, transparent }), `${name}.png`);
       else downloadBlob(await exportImage(page, { format, scale, quality: quality / 100 }), `${name}.jpg`);
@@ -45,6 +47,12 @@ export function DownloadDialog({ document, onClose }: { document: DesignDocument
         {format === "design" ? (
           <p className="text-muted">Contains the whole design and its images. Open it again with Import on the dashboard.</p>
         ) : (
+          <>
+          {several && (
+            <p className="text-muted">
+              Downloads page {index + 1} of {document.pages.length}, the one you are editing.
+            </p>
+          )}
           <fieldset>
             <legend className="mb-1.5 font-medium">Size</legend>
             <div className="space-y-1.5">
@@ -62,6 +70,7 @@ export function DownloadDialog({ document, onClose }: { document: DesignDocument
               })}
             </div>
           </fieldset>
+          </>
         )}
         {format === "png" && (
           <label className="flex items-center gap-2">

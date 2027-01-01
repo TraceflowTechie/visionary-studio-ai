@@ -1,3 +1,8 @@
+import { PAGE_MAX, PAGE_MIN } from "./schema";
+
+/** Whether typed text is a usable page width or height. */
+export const isPageSize = (text: string) => /^\d+$/.test(text) && +text >= PAGE_MIN && +text <= PAGE_MAX;
+
 export interface Preset {
   name: string;
   width: number;

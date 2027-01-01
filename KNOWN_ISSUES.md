@@ -6,8 +6,7 @@
 - If a design is open in two tabs, the first to save wins. The other tab is offered a choice to load that version or save its own as a copy.
 
 ## Editor
-- Designs have one page. The file format supports more, but there is no interface for it until Phase 2.
-- Page size cannot be changed after a design is created.
+- After resizing a page with scaled content, text can occasionally wrap differently because its height is measured again.
 - Snapping works while moving elements, not while resizing them. Rotation snaps to multiples of 45 degrees.
 - Images cannot be cropped, and always keep their proportions.
 - Fonts without a true italic use a slant drawn by the browser.
@@ -15,6 +14,7 @@
 - The editor is designed for desktop and laptop screens. It has no pinch zoom and does not adapt to phones. The dashboard does adapt.
 
 ## Export
+- A download contains one page, the one being edited. Choosing several pages comes with PDF export.
 - PNG and JPG only. PDF, SVG and others are in later phases.
 - Sizes beyond 16,384 pixels on a side, or about 268 megapixels, are disabled because browsers cannot produce them. Safari on phones and tablets may have lower limits.
 

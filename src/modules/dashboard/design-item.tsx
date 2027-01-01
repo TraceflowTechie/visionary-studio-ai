@@ -68,9 +68,10 @@ export function DesignItem({
   const text = (
     <div className="min-w-0 flex-1">
       <h3 className="truncate font-medium">{design.name}</h3>
-      <p className="truncate text-xs text-muted tabular-nums">
+      <p className="truncate text-xs text-muted tabular-nums first-letter:uppercase">
+        {design.pageCount > 1 && `${design.pageCount} pages, `}
         {!grid && `${design.width} × ${design.height}, `}
-        {grid ? "Edited" : "edited"} {edited(design.updatedAt)}
+        edited {edited(design.updatedAt)}
       </p>
     </div>
   );

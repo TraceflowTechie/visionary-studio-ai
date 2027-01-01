@@ -4,6 +4,7 @@ export const CURRENT_SCHEMA_VERSION = 1;
 
 export const PAGE_MIN = 16;
 export const PAGE_MAX = 8000;
+export const MAX_PAGES = 500;
 
 const id = z.string().min(1).max(64);
 const finite = z.number().min(-1e6).max(1e6);
@@ -89,7 +90,7 @@ export const documentSchema = z
     schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
     id,
     name: z.string().min(1).max(200),
-    pages: z.array(pageSchema).min(1).max(500),
+    pages: z.array(pageSchema).min(1).max(MAX_PAGES),
   })
   .refine(
     (doc) => {

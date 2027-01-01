@@ -2,8 +2,8 @@
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, CopyPlus, Italic, Trash2, Underline,
 } from "lucide-react";
-import { useCallback, useMemo } from "react";
-import { IconButton } from "@/components/ui/button";
+import { useCallback, useMemo, useState } from "react";
+import { Button, IconButton } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { clamp } from "@/lib/utils";
 import {
@@ -17,6 +17,7 @@ import {
 import { FONTS } from "@/modules/rendering";
 import { useEditor, useEditorStore } from "./context";
 import { ColorField, NumberField, Section, SliderField } from "./fields";
+import { ResizeDialog } from "./resize-dialog";
 import { pageOf } from "./store";
 
 type Patch = (patch: ElementPatch, group?: string) => void;
@@ -180,13 +181,18 @@ export function Properties() {
   const page = useEditor(pageOf);
   const selection = useEditor((s) => s.selection);
   const end = useCallback(() => store.getState().endGroup(), [store]);
+  const [resizing, setResizing] = useState(false);
   const selected = useMemo(() => page.elements.filter((el) => selection.includes(el.id)), [page, selection]);
   const first = selected[0];
 
   if (!first) {
     return (
       <Section title="Page">
-        <p className="text-muted tabular-nums">{page.width} × {page.height} px</p>
+        <div className="flex items-center justify-between">
+          <p className="text-muted tabular-nums">{page.width} × {page.height} px</p>
+          <Button size="sm" onClick={() => setResizing(true)}>Resize page</Button>
+        </div>
+        {resizing && <ResizeDialog onClose={() => setResizing(false)} />}
         <ColorField
           label="Background colour"
           value={page.background}

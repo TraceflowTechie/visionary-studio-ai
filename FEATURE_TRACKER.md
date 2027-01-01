@@ -28,12 +28,20 @@ Status is **Done** only when the feature is covered by a passing automated test.
 | P3 | Design file backup and import | Done | export |
 | X1 | PNG and JPG export, 1x to 3x | Done | export |
 
+## Phase 2
+
+| ID | Feature | Status | Browser test file |
+| --- | --- | --- | --- |
+| M1 | Add, duplicate, reorder, delete pages | Done | pages |
+| M1 | Page strip with live previews | Done | pages |
+| M1 | Resize one or all pages, scaling content | Done | pages |
+| M2 to M8 | See `ROADMAP.md` | Planned | |
+
 ## Deferred
 
 | Feature | Phase |
 | --- | --- |
-| Accounts and login | 2, once a database is approved |
-| Multipage interface, page resizing, cropping, templates, brand kits, PDF, 4K, presentations | 2 |
+| Accounts and login | 2 (M8), once a provider is approved |
 | AI features | 3 |
 | Video, animation, audio | 4 |
 | Collaboration, payments, administration | 5 |

@@ -55,6 +55,11 @@ export function useShortcuts() {
       else if (command) handled = false;
       else if (key === "delete" || key === "backspace") state.removeSelection();
       else if (key === "escape") state.select([]);
+      else if (key === "pageup" || key === "pagedown") {
+        const { pages } = state.history.present;
+        const next = pages[pages.indexOf(pageOf(state)) + (key === "pageup" ? -1 : 1)];
+        if (next) state.goToPage(next.id);
+      }
       else if (arrow && state.selection.length) {
         const step = event.shiftKey ? 10 : 1;
         state.patchSelection((el) => ({ x: el.x + arrow[0] * step, y: el.y + arrow[1] * step }), "nudge");
