@@ -26,8 +26,8 @@ function createNode({ kind, config }: NodeDescription): Konva.Shape {
       return new Konva.Arrow(config as unknown as Konva.ArrowConfig);
     case "Text":
       return new Konva.Text(config);
-    case "Image":
-      return new Konva.Image(config as unknown as Konva.ImageConfig);
+    case "Shape":
+      return new Konva.Shape(config);
   }
 }
 
@@ -62,7 +62,7 @@ export async function renderPage(
       throw new Error(`The image "${el.name}" is missing from this browser.`);
     }
     const group = new Konva.Group(groupConfig(el));
-    group.add(createNode(describeElement(el, image)));
+    group.add(createNode(describeElement(el, image, scale)));
     root.add(group);
   });
 

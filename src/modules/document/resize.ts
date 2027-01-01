@@ -8,10 +8,14 @@ function scaleElement(el: DesignElement, scale: number, dx: number, dy: number):
     y: el.y * scale + dy,
     width: el.width * scale,
     height: el.height * scale,
+    shadow: el.shadow && {
+      ...el.shadow,
+      blur: clamp(el.shadow.blur * scale, 0, 2000),
+      offsetX: el.shadow.offsetX * scale,
+      offsetY: el.shadow.offsetY * scale,
+    },
   };
   switch (el.type) {
-    case "image":
-      return { ...el, ...box };
     case "text":
       return {
         ...el,
@@ -19,6 +23,7 @@ function scaleElement(el: DesignElement, scale: number, dx: number, dy: number):
         fontSize: clamp(el.fontSize * scale, 1, 4000),
         letterSpacing: clamp(el.letterSpacing * scale, -100, 500),
       };
+    case "image":
     case "shape":
       return {
         ...el,

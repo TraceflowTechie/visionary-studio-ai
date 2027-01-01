@@ -1,20 +1,23 @@
 import type { DesignElement } from "@/modules/document";
 import { fontStack, fontStyle } from "./fonts";
+import { pictureConfig, starPoints } from "./picture";
 
-export type NodeKind = "Rect" | "Ellipse" | "Line" | "Arrow" | "Text" | "Image";
+export type NodeKind = "Rect" | "Ellipse" | "Line" | "Arrow" | "Text" | "Shape";
 export interface NodeDescription {
   kind: NodeKind;
   config: Record<string, unknown>;
 }
 
-function starPoints(width: number, height: number): number[] {
-  const points: number[] = [];
-  for (let i = 0; i < 10; i++) {
-    const radius = i % 2 === 0 ? 0.5 : 0.2;
-    const angle = (i * Math.PI) / 5 - Math.PI / 2;
-    points.push(width * (0.5 + radius * Math.cos(angle)), height * (0.5 + radius * Math.sin(angle)));
-  }
-  return points;
+function shadowConfig({ shadow }: DesignElement) {
+  return shadow
+    ? {
+        shadowColor: shadow.color,
+        shadowOpacity: shadow.opacity,
+        shadowBlur: shadow.blur,
+        shadowOffsetX: shadow.offsetX,
+        shadowOffsetY: shadow.offsetY,
+      }
+    : {};
 }
 
 /** Position of an element's group. Its children are drawn in a box from (0, 0) to (width, height). */
@@ -32,9 +35,15 @@ export function groupConfig(el: DesignElement) {
 
 /**
  * What to draw for an element. The editor and the exporter both draw from this description,
- * which is what keeps them identical.
+ * which is what keeps them identical. `scale` is the export's pixels per page unit, used to
+ * process images at the detail needed.
  */
-export function describeElement(el: DesignElement, image: ImageBitmap | null): NodeDescription {
+export function describeElement(el: DesignElement, image: ImageBitmap | null, scale?: number): NodeDescription {
+  const { kind, config } = describeContent(el, image, scale);
+  return { kind, config: { ...config, ...shadowConfig(el) } };
+}
+
+function describeContent(el: DesignElement, image: ImageBitmap | null, scale?: number): NodeDescription {
   const { width, height } = el;
   switch (el.type) {
     case "text":
@@ -54,9 +63,7 @@ export function describeElement(el: DesignElement, image: ImageBitmap | null): N
         },
       };
     case "image":
-      return image
-        ? { kind: "Image", config: { image, width, height } }
-        : { kind: "Rect", config: { width, height, fill: "#d9dedb" } };
+      return { kind: "Shape", config: pictureConfig(el, image, scale) };
     case "line": {
       const head = el.strokeWidth * 3;
       return {

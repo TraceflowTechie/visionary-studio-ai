@@ -58,7 +58,7 @@ Rules: `document` imports no other module. Interface code reaches storage only t
 ```
 DesignDocument { schemaVersion, id, name, pages[] }
 Page           { id, width, height, background, elements[] }   // order = layer order
-Element        { id, type, name, x, y, width, height, rotation, opacity, locked, hidden, ... }
+Element        { id, type, name, x, y, width, height, rotation, opacity, locked, hidden, shadow, ... }
 ```
 
 - `pages` is an array from the start, so multipage support needs no format change.
@@ -86,5 +86,8 @@ Uploads are checked by file signature, size and decoded dimensions. SVG upload i
 - An element's `x` and `y` are its unrotated top-left corner. Rotation is about its centre.
 - Resizing on the canvas is converted to a real size at once, so no scale is ever stored.
 - Text height is always measured, never set by the user. It is measured again when a font finishes loading, without adding an undo step.
+- Images are never altered. Crop, flips, masks and effects are settings applied when drawing, in `rendering/picture.ts` and `rendering/image-effects.ts`. Effects are applied to the whole picture at a few fixed sizes and then cropped, which keeps editing fast.
+- Effects are computed by our own code because Safari has no canvas filters.
+- `tests/fixtures` holds a real design file for each older format version. Keep them, and add one before every format change.
 - The editor shows one page at a time (`pageId` in `editor/store.ts`). Use `pageOf(state)` for the current page, and give commands an explicit page ID.
 - Autosave never overwrites a newer revision. It stops and asks the user.

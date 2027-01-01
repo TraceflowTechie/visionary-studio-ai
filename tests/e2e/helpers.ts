@@ -9,6 +9,9 @@ export async function newDesign(page: Page, preset = "Square post") {
 }
 
 export const canvas = (page: Page) => page.getByTestId("canvas");
+/** A button in the panel that adds elements. */
+export const tool = (page: Page, name: string) =>
+  page.getByRole("complementary", { name: "Add elements" }).getByRole("button", { name, exact: true });
 export const layers = (page: Page) => page.getByTestId("layer");
 export const field = (page: Page, label: string) => page.getByRole("textbox", { name: label, exact: true });
 

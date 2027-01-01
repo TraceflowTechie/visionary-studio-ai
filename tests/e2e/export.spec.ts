@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { canvas, field, layers, newDesign, pixels, setField, stored, uploadImage } from "./helpers";
+import { canvas, field, layers, newDesign, pixels, setField, stored, tool, uploadImage } from "./helpers";
 
 async function download(page: Page, options: () => Promise<unknown>) {
   await page.getByRole("button", { name: "Download" }).click();
@@ -19,7 +19,7 @@ async function build(page: Page) {
   await setField(field(page, "Background colour hex code"), "#00ff00");
   await uploadImage(page);
   await expect(layers(page)).toHaveCount(1);
-  await page.getByRole("button", { name: "Rectangle", exact: true }).click();
+  await tool(page, "Rectangle").click();
   await setField(field(page, "Fill colour hex code"), "#ffff00");
   await setField(field(page, "X"), "0");
   await setField(field(page, "Y"), "0");

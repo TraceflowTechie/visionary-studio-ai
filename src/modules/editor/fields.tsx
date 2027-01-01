@@ -2,13 +2,29 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { clamp } from "@/lib/utils";
-import { colorSchema } from "@/modules/document";
+import { colorSchema, type ElementPatch } from "@/modules/document";
+
+/** Changes the selected elements. Changes with the same group become one undo step until `end` is called. */
+export type Patch = (patch: ElementPatch, group?: string) => void;
+export interface ControlProps<T> {
+  el: T;
+  patch: Patch;
+  end: () => void;
+  disabled: boolean;
+}
 
 export const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="border-b border-line px-4 py-3.5">
     <h3 className="mb-2.5 font-medium">{title}</h3>
     <div className="space-y-2.5">{children}</div>
   </section>
+);
+
+export const Check = ({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled: boolean; onChange: (on: boolean) => void }) => (
+  <label className="flex items-center gap-2">
+    <input type="checkbox" className="size-4 accent-accent" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+    {label}
+  </label>
 );
 
 const show = (value: number) => String(Math.round(value * 100) / 100);

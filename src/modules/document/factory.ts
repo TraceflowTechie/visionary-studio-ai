@@ -6,6 +6,7 @@ import {
   type ImageElement,
   type LineElement,
   type Page,
+  type Shadow,
   type ShapeElement,
   type ShapeKind,
   type TextElement,
@@ -26,7 +27,7 @@ export function createDocument(name: string, width: number, height: number): Des
   };
 }
 
-const common = () => ({ id: createId(), rotation: 0, opacity: 1, locked: false, hidden: false });
+const common = () => ({ id: createId(), rotation: 0, opacity: 1, locked: false, hidden: false, shadow: null });
 
 function centred(page: Page, width: number, height: number) {
   return { x: (page.width - width) / 2, y: (page.height - height) / 2, width, height };
@@ -92,6 +93,14 @@ export function createLine(page: Page, arrow: boolean): LineElement {
   };
 }
 
+export const NO_IMAGE_EFFECTS = { filter: "none", brightness: 0, contrast: 0, saturation: 0, blur: 0 } as const;
+
+/** A soft shadow in proportion to the page. */
+export function createShadow(page: Pick<Page, "width" | "height">): Shadow {
+  const unit = Math.min(page.width, page.height) / 100;
+  return { color: "#000000", opacity: 0.35, blur: Math.round(unit * 2.5), offsetX: 0, offsetY: Math.round(unit) };
+}
+
 export function createImage(
   page: Page,
   asset: { id: string; name: string; width: number; height: number },
@@ -102,6 +111,14 @@ export function createImage(
     type: "image",
     name: asset.name.slice(0, 200) || "Image",
     assetId: asset.id,
+    crop: { x: 0, y: 0, width: 1, height: 1 },
+    flipX: false,
+    flipY: false,
+    mask: "none",
+    cornerRadius: 0,
+    stroke: null,
+    strokeWidth: 0,
+    ...NO_IMAGE_EFFECTS,
     ...centred(page, Math.max(1, asset.width * fit), Math.max(1, asset.height * fit)),
   };
 }

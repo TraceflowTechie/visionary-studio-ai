@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 export const PAGE_MIN = 16;
 export const PAGE_MAX = 8000;
@@ -10,6 +10,15 @@ const id = z.string().min(1).max(64);
 const finite = z.number().min(-1e6).max(1e6);
 const size = z.number().positive().max(1e6);
 export const colorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
+
+/** Offsets and blur are in page units. The shadow falls in the same direction however the element is rotated. */
+export const shadowSchema = z.object({
+  color: colorSchema,
+  opacity: z.number().min(0).max(1),
+  blur: z.number().min(0).max(2000),
+  offsetX: finite,
+  offsetY: finite,
+});
 
 /**
  * x and y are the top-left corner of the element's box before rotation.
@@ -26,6 +35,7 @@ const base = {
   opacity: z.number().min(0).max(1),
   locked: z.boolean(),
   hidden: z.boolean(),
+  shadow: shadowSchema.nullable(),
 };
 
 export const textElementSchema = z.object({
@@ -43,10 +53,36 @@ export const textElementSchema = z.object({
   fill: colorSchema,
 });
 
+export const IMAGE_FILTERS = ["none", "mono", "noir", "sepia", "warm", "cool", "vivid", "faded"] as const;
+export const IMAGE_MASKS = ["none", "ellipse", "arch", "hexagon", "triangle", "star", "heart"] as const;
+
+const fraction = z.number().min(0).max(1);
+/** Allows for rounding when fractions are added up. */
+const ROUNDING = 1e-6;
+const cropSchema = z
+  .object({ x: fraction, y: fraction, width: fraction.positive(), height: fraction.positive() })
+  .refine((c) => c.x + c.width <= 1 + ROUNDING && c.y + c.height <= 1 + ROUNDING, { message: "Crop is outside the image" });
+const adjustment = z.number().min(-100).max(100);
+
+/** The stored asset is never changed: everything here is applied when the image is drawn. */
 export const imageElementSchema = z.object({
   ...base,
   type: z.literal("image"),
   assetId: id,
+  /** The part of the original image that shows, as fractions of its size, before flipping. */
+  crop: cropSchema,
+  flipX: z.boolean(),
+  flipY: z.boolean(),
+  mask: z.enum(IMAGE_MASKS),
+  /** Used when there is no mask. */
+  cornerRadius: z.number().min(0).max(4000),
+  stroke: colorSchema.nullable(),
+  strokeWidth: z.number().min(0).max(500),
+  filter: z.enum(IMAGE_FILTERS),
+  brightness: adjustment,
+  contrast: adjustment,
+  saturation: adjustment,
+  blur: z.number().min(0).max(100),
 });
 
 export const shapeElementSchema = z.object({
@@ -102,6 +138,9 @@ export const documentSchema = z
 
 export type TextElement = z.infer<typeof textElementSchema>;
 export type ImageElement = z.infer<typeof imageElementSchema>;
+export type ImageFilter = ImageElement["filter"];
+export type ImageMask = ImageElement["mask"];
+export type Shadow = z.infer<typeof shadowSchema>;
 export type ShapeElement = z.infer<typeof shapeElementSchema>;
 export type ShapeKind = ShapeElement["shape"];
 export type LineElement = z.infer<typeof lineElementSchema>;
@@ -110,7 +149,7 @@ export type Page = z.infer<typeof pageSchema>;
 export type DesignDocument = z.infer<typeof documentSchema>;
 
 type AnyElementProps = Omit<TextElement, "type" | "fill"> &
-  Omit<ImageElement, "type"> &
+  Omit<ImageElement, "type" | "stroke"> &
   Omit<ShapeElement, "type" | "fill" | "stroke"> &
   Omit<LineElement, "type" | "stroke"> & { fill: string | null; stroke: string | null };
 /** Changes to an element. ID and type are fixed for its lifetime. */

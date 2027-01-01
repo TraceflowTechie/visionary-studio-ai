@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { z } from "zod";
 import { cloneElements, elementSchema, type DesignElement } from "@/modules/document";
 import { useEditorStore } from "./context";
+import { isEditable } from "./element-node";
 import { addImages } from "./images";
 import { pageOf, selectedElements } from "./store";
 
@@ -54,8 +55,10 @@ export function useShortcuts() {
       else if (command && key === "0") state.fit();
       else if (command) handled = false;
       else if (key === "delete" || key === "backspace") state.removeSelection();
-      else if (key === "escape") state.select([]);
-      else if (key === "pageup" || key === "pagedown") {
+      else if (key === "escape") {
+        if (state.editingId) state.finishEditing();
+        else state.select([]);
+      } else if (key === "pageup" || key === "pagedown") {
         const { pages } = state.history.present;
         const next = pages[pages.indexOf(pageOf(state)) + (key === "pageup" ? -1 : 1)];
         if (next) state.goToPage(next.id);
@@ -65,7 +68,8 @@ export function useShortcuts() {
         state.patchSelection((el) => ({ x: el.x + arrow[0] * step, y: el.y + arrow[1] * step }), "nudge");
       } else if (key === "enter" && !within(event.target, "button, a")) {
         const [el, ...others] = selectedElements(state);
-        if (el?.type === "text" && !el.locked && others.length === 0) state.startEditing(el.id);
+        if (state.editingId) state.finishEditing();
+        else if (el && isEditable(el) && others.length === 0) state.startEditing(el.id);
       } else handled = false;
 
       if (handled) event.preventDefault();

@@ -6,11 +6,13 @@ import { useStore } from "zustand";
 import { boundsOf, intersects, unionOf, type Box, type ElementPatch } from "@/modules/document";
 import { measureTextHeight } from "@/modules/rendering";
 import { useEditorStore } from "./context";
+import { CropOverlay } from "./crop-overlay";
 import { ElementNode } from "./element-node";
 import { addImages } from "./images";
 import { snapBox } from "./snapping";
 import { pageOf } from "./store";
 import { TextOverlay } from "./text-overlay";
+import { trackPointer } from "./track-pointer";
 import { transformElement } from "./transform";
 
 const ACCENT = "#1f7a6d";
@@ -19,21 +21,6 @@ const SNAP_DISTANCE = 6;
 const DRAG_DISTANCE = 3;
 const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
 const SIDES = ["middle-left", "middle-right"];
-
-/** Follows a pointer until it is released, wherever it goes. */
-function trackPointer(pointerId: number, onMove: (event: PointerEvent) => void, onEnd: () => void) {
-  const move = (event: PointerEvent) => event.pointerId === pointerId && onMove(event);
-  const end = (event: PointerEvent) => {
-    if (event.pointerId !== pointerId) return;
-    window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", end);
-    window.removeEventListener("pointercancel", end);
-    onEnd();
-  };
-  window.addEventListener("pointermove", move);
-  window.addEventListener("pointerup", end);
-  window.addEventListener("pointercancel", end);
-}
 
 export function Canvas() {
   const store = useEditorStore();
@@ -336,6 +323,7 @@ export function Canvas() {
           <Transformer
             ref={transformer}
             ignoreStroke
+            visible={editing?.type !== "image"}
             flipEnabled={false}
             enabledAnchors={anchors}
             resizeEnabled={!locked && !editing}
@@ -369,6 +357,11 @@ export function Canvas() {
             ))}
             {marquee && <Rect {...marquee} stroke={ACCENT} strokeWidth={px} fill="rgba(31,122,109,0.12)" />}
           </Group>
+          {editing?.type === "image" && (
+            <Group x={panX} y={panY} scaleX={zoom} scaleY={zoom}>
+              <CropOverlay element={editing} zoom={zoom} />
+            </Group>
+          )}
         </Layer>
       </Stage>
       {editing?.type === "text" && <TextOverlay key={editing.id} element={editing} />}

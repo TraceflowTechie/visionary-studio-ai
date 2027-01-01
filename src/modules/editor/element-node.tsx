@@ -1,26 +1,13 @@
 "use client";
-import { memo, useEffect, useState } from "react";
-import { Arrow, Ellipse, Group, Image, Line, Rect, Text } from "react-konva";
+import { memo } from "react";
+import { Arrow, Ellipse, Group, Line, Rect, Shape, Text } from "react-konva";
 import type Konva from "konva";
-import { loadAssetImage } from "@/modules/assets";
 import type { DesignElement } from "@/modules/document";
 import { describeElement, groupConfig, type NodeDescription } from "@/modules/rendering";
+import { useAssetImage } from "./use-asset-image";
 
-function useAssetImage(assetId: string | null) {
-  const [loaded, setLoaded] = useState<{ assetId: string; image: ImageBitmap | null } | null>(null);
-  useEffect(() => {
-    if (!assetId) return;
-    let current = true;
-    loadAssetImage(assetId).then(
-      (image) => current && setLoaded({ assetId, image }),
-      () => current && setLoaded({ assetId, image: null }),
-    );
-    return () => {
-      current = false;
-    };
-  }, [assetId]);
-  return loaded?.assetId === assetId ? loaded.image : null;
-}
+/** Text can be typed into, and images can be cropped. */
+export const isEditable = (el: DesignElement) => (el.type === "text" || el.type === "image") && !el.locked;
 
 function DescribedNode({ node: { kind, config }, visible }: { node: NodeDescription; visible: boolean }) {
   switch (kind) {
@@ -32,8 +19,8 @@ function DescribedNode({ node: { kind, config }, visible }: { node: NodeDescript
       return <Line {...config} />;
     case "Arrow":
       return <Arrow {...(config as unknown as Konva.ArrowConfig)} />;
-    case "Image":
-      return <Image alt="" {...(config as unknown as Konva.ImageConfig)} />;
+    case "Shape":
+      return <Shape {...config} visible={visible} />;
     case "Text":
       return <Text {...config} visible={visible} />;
   }
@@ -59,7 +46,7 @@ export const ElementNode = memo(function ElementNode({
       id={element.id}
       {...groupConfig(element)}
       onPointerDown={(event) => onPointerDown(element.id, event)}
-      onPointerDblClick={() => element.type === "text" && !element.locked && onEdit(element.id)}
+      onPointerDblClick={() => isEditable(element) && onEdit(element.id)}
     >
       {/* Gives the resize handles the element's exact box, whatever its drawing covers. */}
       <Rect width={element.width} height={element.height} listening={false} />

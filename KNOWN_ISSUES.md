@@ -8,7 +8,9 @@
 ## Editor
 - After resizing a page with scaled content, text can occasionally wrap differently because its height is measured again.
 - Snapping works while moving elements, not while resizing them. Rotation snaps to multiples of 45 degrees.
-- Images cannot be cropped, and always keep their proportions.
+- Images always keep their proportions when resized. Use Crop to change their shape.
+- A large photo cropped very tightly can look softer in the editor than in the download, because the editor works from a copy of up to 2000 pixels.
+- Shadows fall in a fixed direction on the page and do not turn with a rotated element.
 - Fonts without a true italic use a slant drawn by the browser.
 - Elements outside the page are not visible, but can be reached through the Layers panel.
 - The editor is designed for desktop and laptop screens. It has no pinch zoom and does not adapt to phones. The dashboard does adapt.

@@ -1,5 +1,31 @@
 # Test report
 
+## Phase 2, milestone 2 (images), 2027-01-02
+
+| Check | Result |
+| --- | --- |
+| Type check, lint, production build | Pass |
+| Unit tests | 58 of 58 pass |
+| Browser tests, Chrome | 44 of 44 pass |
+| Browser tests, Firefox | 44 of 44 pass |
+| Browser tests, WebKit | 41 of 44 passed in the full run, 2 timed out and then passed when re-run, 1 skipped (clipboard, see Phase 1) |
+
+After the full run, one change limited the memory used by processed pictures. On that final build the image and export tests were run again in all three browsers and passed. The other browser tests were not repeated.
+
+The two WebKit timeouts happened with three browsers running on a machine short of memory. Both tests pass when WebKit runs alone. The longer one makes ten downloads, and now has a longer time limit.
+
+A 12-megapixel photo, headless Chrome, one-off measurement:
+
+| Action | 95% of frames within | Slowest frame |
+| --- | --- | --- |
+| Brightness slider | 50 ms | 183 ms |
+| Blur slider | 33 ms | 100 ms |
+| Moving the picture while cropping | 20 ms | 33 ms |
+
+Defects found and fixed: editing large photos stuttered (about 200 ms a frame); buttons under the pointer had too little contrast; the two flip icons were swapped; processed copies of one photo could use nearly 300 MB.
+
+Not tested: touch devices, real Safari, and pages with many large photos.
+
 ## Phase 2, milestone 1 (pages), 2027-01-02
 
 | Check | Result |

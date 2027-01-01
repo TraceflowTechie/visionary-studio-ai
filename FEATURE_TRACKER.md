@@ -35,7 +35,13 @@ Status is **Done** only when the feature is covered by a passing automated test.
 | M1 | Add, duplicate, reorder, delete pages | Done | pages |
 | M1 | Page strip with live previews | Done | pages |
 | M1 | Resize one or all pages, scaling content | Done | pages |
-| M2 to M8 | See `ROADMAP.md` | Planned | |
+| M2 | Crop, freely or to a shape | Done | images |
+| M2 | Flip | Done | images |
+| M2 | Frames, rounded corners, borders | Done | images |
+| M2 | Filters and adjustments | Done | images |
+| M2 | Shadows | Done | images |
+| M2 | Format version 2, upgrading version 1 | Done | images |
+| M3 to M8 | See `ROADMAP.md` | Planned | |
 
 ## Deferred
 

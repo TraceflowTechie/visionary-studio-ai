@@ -7,26 +7,20 @@ import { Button, IconButton } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { clamp } from "@/lib/utils";
 import {
+  createShadow,
   lineBoxHeight,
   type DesignElement,
-  type ElementPatch,
   type LineElement,
+  type Shadow,
   type ShapeElement,
   type TextElement,
 } from "@/modules/document";
 import { FONTS } from "@/modules/rendering";
 import { useEditor, useEditorStore } from "./context";
-import { ColorField, NumberField, Section, SliderField } from "./fields";
+import { Check, ColorField, NumberField, Section, SliderField, type ControlProps, type Patch } from "./fields";
+import { ImageControls } from "./image-controls";
 import { ResizeDialog } from "./resize-dialog";
 import { pageOf } from "./store";
-
-type Patch = (patch: ElementPatch, group?: string) => void;
-interface ControlProps<T> {
-  el: T;
-  patch: Patch;
-  end: () => void;
-  disabled: boolean;
-}
 
 const WEIGHTS: [number, string][] = [
   [100, "Thin"], [200, "Extra light"], [300, "Light"], [400, "Regular"], [500, "Medium"],
@@ -89,13 +83,6 @@ function TextControls({ el, patch, end, disabled }: ControlProps<TextElement>) {
     </Section>
   );
 }
-
-const Check = ({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled: boolean; onChange: (on: boolean) => void }) => (
-  <label className="flex items-center gap-2">
-    <input type="checkbox" className="size-4 accent-accent" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
-    {label}
-  </label>
-);
 
 function ShapeControls({ el, patch, end, disabled }: ControlProps<ShapeElement>) {
   const outlined = el.stroke !== null && el.strokeWidth > 0;
@@ -174,6 +161,29 @@ function PositionControls({ el, patch, disabled }: Omit<ControlProps<DesignEleme
   );
 }
 
+function ShadowControls({ el, patch, end, disabled }: ControlProps<DesignElement>) {
+  const page = useEditor(pageOf);
+  const { shadow } = el;
+  // Several sliders share one object, so each change replaces the whole shadow.
+  const change = (part: Partial<Shadow>, group?: string) => shadow && patch({ shadow: { ...shadow, ...part } }, group);
+  return (
+    <Section title="Shadow">
+      <Check label="Show shadow" checked={shadow !== null} disabled={disabled} onChange={(on) => patch({ shadow: on ? createShadow(page) : null })} />
+      {shadow && (
+        <>
+          <ColorField label="Shadow colour" value={shadow.color} disabled={disabled} onChange={(color) => change({ color }, "shadow-color")} onEnd={end} />
+          <SliderField label="Shadow strength" suffix="%" min={0} max={100} value={shadow.opacity * 100} disabled={disabled} onChange={(value) => change({ opacity: value / 100 }, "shadow-opacity")} onEnd={end} />
+          <div className="grid grid-cols-3 gap-2">
+            <NumberField label="Softness" min={0} max={2000} value={shadow.blur} disabled={disabled} onCommit={(blur) => change({ blur })} />
+            <NumberField label="Across" min={-10000} max={10000} value={shadow.offsetX} disabled={disabled} onCommit={(offsetX) => change({ offsetX })} />
+            <NumberField label="Down" min={-10000} max={10000} value={shadow.offsetY} disabled={disabled} onCommit={(offsetY) => change({ offsetY })} />
+          </div>
+        </>
+      )}
+    </Section>
+  );
+}
+
 const TYPE_NAMES = { text: "Text", image: "Image", shape: "Shape", line: "Line" };
 
 export function Properties() {
@@ -222,6 +232,7 @@ export function Properties() {
       </div>
       {sameType && first.type === "text" && <TextControls el={first} {...controls} />}
       {sameType && first.type === "shape" && <ShapeControls el={first} {...controls} />}
+      {sameType && first.type === "image" && <ImageControls el={first} single={selected.length === 1} {...controls} />}
       {selected.length === 1 && first.type === "line" && <LineControls el={first} {...controls} />}
       <Section title="Arrange">
         <SliderField label="Opacity" suffix="%" min={0} max={100} value={first.opacity * 100} disabled={disabled} onChange={(value) => patch({ opacity: value / 100 }, "opacity")} onEnd={end} />
@@ -232,6 +243,7 @@ export function Properties() {
           <IconButton label="Send to back" shortcut="Ctrl+Alt+[" onClick={() => state.restackSelection("back")}><ArrowDownToLine /></IconButton>
         </div>
       </Section>
+      <ShadowControls el={first} {...controls} />
       {selected.length === 1 && <PositionControls el={first} patch={patch} disabled={disabled} />}
     </div>
   );

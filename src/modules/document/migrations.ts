@@ -4,7 +4,39 @@ type RawDocument = Record<string, unknown>;
 /** Key N upgrades a document from version N to N + 1. Never edit one after release; add another. */
 export type Migrations = Record<number, (doc: RawDocument) => RawDocument>;
 
-const migrations: Migrations = {};
+/** Runs on unchecked data, so it only adds what is missing; validation follows. */
+function mapElements(doc: RawDocument, change: (el: RawDocument) => RawDocument): RawDocument {
+  return {
+    ...doc,
+    pages: (doc.pages as RawDocument[]).map((page) => ({
+      ...page,
+      elements: (page.elements as RawDocument[]).map(change),
+    })),
+  };
+}
+
+const migrations: Migrations = {
+  // Version 2 added shadows to every element, and cropping, masks, borders and adjustments to images.
+  1: (doc) =>
+    mapElements(doc, (el) => ({
+      ...el,
+      shadow: null,
+      ...(el.type === "image" && {
+        crop: { x: 0, y: 0, width: 1, height: 1 },
+        flipX: false,
+        flipY: false,
+        mask: "none",
+        cornerRadius: 0,
+        stroke: null,
+        strokeWidth: 0,
+        filter: "none",
+        brightness: 0,
+        contrast: 0,
+        saturation: 0,
+        blur: 0,
+      }),
+    })),
+};
 
 export type ParseResult =
   | { ok: true; document: DesignDocument }

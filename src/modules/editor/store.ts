@@ -37,6 +37,7 @@ export interface EditorState {
   /** The page being edited. */
   pageId: string;
   selection: string[];
+  /** The text being typed in, or the image being cropped. */
   editingId: string | null;
   view: View;
   viewport: { width: number; height: number };
