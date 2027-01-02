@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { ACCEPTED_IMAGES } from "@/modules/assets";
 import { createLine, createShape, createText, type ShapeKind } from "@/modules/document";
-import { measureTextHeight } from "@/modules/rendering";
+import { measureText } from "@/modules/rendering";
 import { useEditorStore } from "./context";
 import { addImages } from "./images";
 import { pageOf } from "./store";
@@ -31,7 +31,7 @@ export function Tools() {
     const page = pageOf(store.getState());
     const fontSize = Math.max(8, Math.round(Math.min(page.width, page.height) * scale));
     const text = createText(page, { name, text: label.replace("Add a ", "Your ").replace("Add ", "Your "), fontSize, fontWeight: weight });
-    const height = measureTextHeight(text);
+    const { height } = measureText(text);
     store.getState().add([{ ...text, height, y: (page.height - height) / 2 }]);
   };
 

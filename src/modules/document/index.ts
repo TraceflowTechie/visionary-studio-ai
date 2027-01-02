@@ -3,6 +3,8 @@ export * from "./geometry";
 export * from "./factory";
 export * from "./commands";
 export * from "./crop";
+export * from "./groups";
+export * from "./arrange";
 export * from "./history";
 export * from "./presets";
 export * from "./resize";

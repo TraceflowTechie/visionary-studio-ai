@@ -1,3 +1,4 @@
+import { tidyGroups, unitsOf } from "./groups";
 import { resizePage } from "./resize";
 import { MAX_PAGES, type DesignDocument, type DesignElement, type ElementPatch, type Page } from "./schema";
 
@@ -7,10 +8,15 @@ export type Command =
   | { type: "add-elements"; pageId: string; elements: DesignElement[] }
   | { type: "update-elements"; pageId: string; patches: Record<string, ElementPatch> }
   | { type: "remove-elements"; pageId: string; ids: string[] }
+  /** Puts elements in a group, taking them out of any other. A null groupId ungroups them. */
+  | { type: "group-elements"; pageId: string; ids: string[]; groupId: string | null }
   | { type: "restack-elements"; pageId: string; ids: string[]; move: StackMove }
-  /** index is the element's final position in the page's element array. */
+  /**
+   * Moves an element to the place of the one now at `index`. Within a group it changes order there;
+   * otherwise a whole group moves as one and never splits another.
+   */
   | { type: "move-element"; pageId: string; id: string; index: number }
-  | { type: "update-page"; pageId: string; patch: Partial<Pick<Page, "background">> }
+  | { type: "update-page"; pageId: string; patch: Partial<Pick<Page, "background" | "guides">> }
   | { type: "add-page"; page: Page; index: number }
   /** A design always keeps at least one page, so removing the last one does nothing. */
   | { type: "remove-page"; pageId: string }
@@ -42,25 +48,40 @@ function differs(element: DesignElement, patch: ElementPatch): boolean {
   return Object.entries(patch).some(([key, value]) => element[key as keyof DesignElement] !== value);
 }
 
-function restack(elements: DesignElement[], ids: Set<string>, move: StackMove): DesignElement[] {
-  const picked = elements.filter((el) => ids.has(el.id));
-  const rest = elements.filter((el) => !ids.has(el.id));
+const moveTo = <T>(items: T[], item: T, index: number): T[] =>
+  items.filter((other) => other !== item).toSpliced(index, 0, item);
+
+function restack<T>(items: T[], isPicked: (item: T) => boolean, move: StackMove): T[] {
+  const picked = items.filter(isPicked);
+  const rest = items.filter((item) => !isPicked(item));
   if (move === "front") return [...rest, ...picked];
   if (move === "back") return [...picked, ...rest];
 
-  // Each picked element passes one unpicked neighbour; a block of picked elements moves together.
-  const result = [...elements];
+  // Each picked item passes one unpicked neighbour; a block of picked items moves together.
+  const result = [...items];
   const step = move === "forward" ? 1 : -1;
   const start = move === "forward" ? result.length - 2 : 1;
   for (let i = start; i >= 0 && i < result.length; i -= step) {
     const current = result[i]!;
     const neighbour = result[i + step]!;
-    if (ids.has(current.id) && !ids.has(neighbour.id)) {
+    if (isPicked(current) && !isPicked(neighbour)) {
       result[i] = neighbour;
       result[i + step] = current;
     }
   }
   return result;
+}
+
+/** Part of one group is reordered inside that group. Anything else moves past whole groups. */
+function restackElements(elements: DesignElement[], ids: Set<string>, move: StackMove): DesignElement[] {
+  const picked = elements.filter((el) => ids.has(el.id));
+  const units = unitsOf(elements);
+  const inside = units.find((unit) => unit.length > picked.length && picked.every((el) => unit.includes(el)));
+  if (inside && picked.length) {
+    const reordered = restack(inside, (el) => ids.has(el.id), move);
+    return units.flatMap((unit) => (unit === inside ? reordered : unit));
+  }
+  return restack(units, (unit) => unit.some((el) => ids.has(el.id)), move).flat();
 }
 
 function reduceElements(elements: DesignElement[], command: Command): DesignElement[] {
@@ -75,14 +96,20 @@ function reduceElements(elements: DesignElement[], command: Command): DesignElem
       });
     case "remove-elements":
       return elements.filter((el) => !command.ids.includes(el.id));
+    case "group-elements":
+      return elements.map((el) =>
+        command.ids.includes(el.id) && el.groupId !== command.groupId ? { ...el, groupId: command.groupId } : el,
+      );
     case "restack-elements":
-      return restack(elements, new Set(command.ids), command.move);
+      return restackElements(elements, new Set(command.ids), command.move);
     case "move-element": {
       const element = elements.find((el) => el.id === command.id);
-      if (!element) return elements;
-      const rest = elements.filter((el) => el !== element);
-      rest.splice(command.index, 0, element);
-      return rest;
+      const target = elements[command.index];
+      if (!element || !target) return elements;
+      if (element.groupId && element.groupId === target.groupId) return moveTo(elements, element, command.index);
+      const units = unitsOf(elements);
+      const unitWith = (el: DesignElement) => units.find((unit) => unit.includes(el))!;
+      return moveTo(units, unitWith(element), units.indexOf(unitWith(target))).flat();
     }
     default:
       return elements;
@@ -110,11 +137,10 @@ export function applyCommand(doc: DesignDocument, command: Command): DesignDocum
 
   let next: Page = page;
   if (command.type === "update-page") {
-    if (command.patch.background !== undefined && command.patch.background !== page.background) {
-      next = { ...page, background: command.patch.background };
-    }
+    const { background = page.background, guides = page.guides } = command.patch;
+    if (background !== page.background || guides !== page.guides) next = { ...page, background, guides };
   } else {
-    const elements = reduceElements(page.elements, command);
+    const elements = tidyGroups(reduceElements(page.elements, command));
     const changed =
       elements.length !== page.elements.length || elements.some((el, i) => el !== page.elements[i]);
     if (changed) next = { ...page, elements };

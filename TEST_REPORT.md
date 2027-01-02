@@ -1,5 +1,32 @@
 # Test report
 
+## Phase 2, milestone 3 (text and grouping), 2027-01-02
+
+| Check | Result |
+| --- | --- |
+| Type check, lint, production build | Pass |
+| Unit tests | 73 of 73 pass |
+| Browser tests, Chrome | 54 of 54 pass |
+| Browser tests, Firefox | 54 of 54 pass |
+| Browser tests, WebKit | 51 of 54 passed in the full run, 2 timed out and then passed when re-run, 1 skipped (clipboard, see Phase 1) |
+| Known vulnerabilities in runtime dependencies (`npm audit`) | 0 |
+
+All results are for the same build. The two timeouts happened at the same moment, one of them on the dashboard before the feature under test was reached. All WebKit image tests then passed twice when run alone. A busy machine is the likely cause, but this was not proven.
+
+200 stars and a line of text, headless Chrome, one-off measurement:
+
+| Action | 95% of frames within | Slowest frame |
+| --- | --- | --- |
+| Drag the whole group | 33 ms | 83 ms |
+| Resize the whole group | 50 ms | 100 ms |
+| Curve slider, Hindi and English text | 17 ms | 33 ms |
+
+Defects found and fixed: resizing several selected elements moved them without changing their size (present since Phase 1); double-clicking inside a group selected the whole group again.
+
+Joined letters in curved Tamil and Hindi were checked by eye in all three browsers with a few phrases, not by a native reader.
+
+Not tested: touch devices, real Safari.
+
 ## Phase 2, milestone 2 (images), 2027-01-02
 
 | Check | Result |

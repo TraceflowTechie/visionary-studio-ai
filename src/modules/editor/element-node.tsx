@@ -31,14 +31,14 @@ export const ElementNode = memo(function ElementNode({
   editing,
   fontEpoch,
   onPointerDown,
-  onEdit,
+  onDoubleClick,
 }: {
   element: DesignElement;
   editing: boolean;
   /** Changes when a font finishes loading, to redraw text that was drawn with a fallback. */
   fontEpoch: number;
   onPointerDown: (id: string, event: Konva.KonvaEventObject<PointerEvent>) => void;
-  onEdit: (id: string) => void;
+  onDoubleClick: (id: string) => void;
 }) {
   const image = useAssetImage(element.type === "image" ? element.assetId : null);
   return (
@@ -46,7 +46,7 @@ export const ElementNode = memo(function ElementNode({
       id={element.id}
       {...groupConfig(element)}
       onPointerDown={(event) => onPointerDown(element.id, event)}
-      onPointerDblClick={() => isEditable(element) && onEdit(element.id)}
+      onPointerDblClick={() => onDoubleClick(element.id)}
     >
       {/* Gives the resize handles the element's exact box, whatever its drawing covers. */}
       <Rect width={element.width} height={element.height} listening={false} />

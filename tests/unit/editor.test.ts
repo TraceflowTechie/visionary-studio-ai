@@ -15,13 +15,20 @@ describe("snapBox", () => {
     const result = snapBox({ x: 447, y: 3, width: 100, height: 50 }, [target], 5);
     expect(result).toEqual({ dx: 3, dy: -3, guides: [{ axis: "x", position: 500 }, { axis: "y", position: 0 }] });
   });
+  it("snaps to guides", () => {
+    const result = snapBox({ x: 297, y: 300, width: 100, height: 50 }, [target], 5, { x: [300], y: [] });
+    expect(result).toEqual({ dx: 3, dy: 0, guides: [{ axis: "x", position: 300 }] });
+  });
   it("does nothing out of range", () => {
     expect(snapBox({ x: 300, y: 300, width: 100, height: 50 }, [target], 5)).toEqual({ dx: 0, dy: 0, guides: [] });
   });
 });
 
 describe("transformElement", () => {
-  const measure = (el: { fontSize: number; width: number }) => (el.fontSize * 1000) / el.width;
+  const measure = (el: { fontSize: number; width: number; curve: number }, natural = false) =>
+    el.curve !== 0
+      ? { width: 300, height: 120 }
+      : { width: natural ? 400 : el.width, height: natural ? 30 : (el.fontSize * 1000) / el.width };
 
   it("resizes a shape about its new centre", () => {
     const el = { ...createShape(page, "rectangle"), x: 0, y: 0, width: 100, height: 100 };
@@ -42,6 +49,14 @@ describe("transformElement", () => {
     const patch = transformElement(el, { ...still, centerX: 500, centerY: 500, scaleX: 0.5 }, "middle-left", measure);
     expect(patch).toMatchObject({ width: el.width / 2, height: el.height });
     expect(patch.strokeWidth).toBeUndefined();
+  });
+  it("bends and straightens text about its centre", () => {
+    const el = { ...createText(page, { name: "t", text: "t", fontSize: 20 }), x: 100, y: 100, width: 200, height: 100 };
+    const bent = fitText(el, { curve: 50 }, measure);
+    expect(bent).toEqual({ curve: 50, x: 50, y: 90, width: 300, height: 120 });
+    expect(fitText({ ...el, ...bent } as typeof el, { curve: 0 }, measure)).toEqual({ curve: 0, x: 0, y: 135, width: 400, height: 30 });
+    const scaled = transformElement({ ...el, ...bent } as typeof el, { ...still, centerX: 500, centerY: 500, scaleX: 2, scaleY: 2 }, "bottom-right", measure);
+    expect(scaled).toMatchObject({ fontSize: 40, x: 350, y: 440 });
   });
   it("leaves text height alone when only colour changes", () => {
     const el = createText(page, { name: "t", text: "t", fontSize: 20 });

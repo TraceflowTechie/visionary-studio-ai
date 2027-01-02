@@ -7,16 +7,27 @@ import {
   type TextElement,
 } from "@/modules/document";
 
-export type MeasureText = (el: TextElement) => number;
+/** The box a text needs: at its own width, or at the width where no line has to wrap if `natural` is set. */
+export type MeasureText = (el: TextElement, natural?: boolean) => { width: number; height: number };
 
-const LAYOUT_KEYS = ["text", "fontFamily", "fontSize", "fontWeight", "italic", "lineHeight", "letterSpacing", "width"];
+const LAYOUT_KEYS = ["text", "fontFamily", "fontSize", "fontWeight", "italic", "lineHeight", "letterSpacing", "width", "curve"];
 
-/** Completes a text change with the height the text now needs, keeping its top-left corner in place. */
+/** Completes a text change with the box the text now needs. Straight text keeps its top-left corner, curved text its centre. */
 export function fitText(el: TextElement, patch: ElementPatch, measure: MeasureText): ElementPatch {
   if (!LAYOUT_KEYS.some((key) => key in patch)) return patch;
   const next = { ...el, ...patch } as TextElement;
+  if (next.curve !== 0 || el.curve !== 0) {
+    const { width, height } = measure(next, next.curve === 0 && el.curve !== 0);
+    return {
+      ...patch,
+      x: next.x + (el.width - width) / 2,
+      y: next.y + (el.height - height) / 2,
+      width,
+      height,
+    };
+  }
   const before = { x: next.x, y: next.y, width: el.width, height: el.height, rotation: next.rotation };
-  return { ...patch, ...resizeFromTopLeft(before, next.width, measure(next)) };
+  return { ...patch, ...resizeFromTopLeft(before, next.width, measure(next).height) };
 }
 
 export interface NodeTransform {
@@ -51,6 +62,7 @@ export function transformElement(
     if (!sideways) {
       patch.fontSize = clamp(el.fontSize * t.scaleX, 1, 4000);
       patch.letterSpacing = clamp(el.letterSpacing * t.scaleX, -100, 500);
+      patch.strokeWidth = clamp(el.strokeWidth * t.scaleX, 0, 500);
     }
     return { rotation: t.rotation, ...fitText({ ...el, ...box }, patch, measure) };
   }

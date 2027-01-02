@@ -48,12 +48,14 @@ export function useShortcuts() {
       else if (command && key === "a") {
         state.select(pageOf(state).elements.filter((el) => !el.locked && !el.hidden).map((el) => el.id));
       } else if (command && key === "d") state.duplicateSelection();
+      else if (command && key === "g") (event.shiftKey ? state.ungroupSelection : state.groupSelection)();
       else if (command && event.code === "BracketRight") state.restackSelection(event.altKey ? "front" : "forward");
       else if (command && event.code === "BracketLeft") state.restackSelection(event.altKey ? "back" : "backward");
       else if (command && (key === "=" || key === "+")) state.zoomTo(state.view.zoom * 1.25);
       else if (command && key === "-") state.zoomTo(state.view.zoom / 1.25);
       else if (command && key === "0") state.fit();
       else if (command) handled = false;
+      else if (event.shiftKey && key === "r") store.setState({ rulers: !state.rulers });
       else if (key === "delete" || key === "backspace") state.removeSelection();
       else if (key === "escape") {
         if (state.editingId) state.finishEditing();

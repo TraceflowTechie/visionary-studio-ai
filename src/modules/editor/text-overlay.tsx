@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import type { TextElement } from "@/modules/document";
-import { fontStack } from "@/modules/rendering";
+import { fontStack, measureText } from "@/modules/rendering";
 import { useEditor, useEditorStore } from "./context";
 
 /** A text box placed exactly over the element while its text is edited. */
@@ -19,6 +19,9 @@ export function TextOverlay({ element }: { element: TextElement }) {
     x: view.panX + (element.x + element.width / 2) * view.zoom,
     y: view.panY + (element.y + element.height / 2) * view.zoom,
   };
+  // Curved text is straightened out while it is typed.
+  const curved = element.curve !== 0;
+  const box = curved ? measureText({ ...element, curve: 0 }, true) : element;
   return (
     <textarea
       ref={ref}
@@ -33,10 +36,11 @@ export function TextOverlay({ element }: { element: TextElement }) {
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.nativeEvent.isComposing) event.currentTarget.blur();
       }}
-      className="absolute top-0 left-0 m-0 block resize-none overflow-hidden border-0 bg-transparent p-0 break-words whitespace-pre-wrap outline-none"
+      className="absolute top-0 left-0 m-0 block resize-none overflow-hidden border-0 bg-transparent p-0 break-words outline-none"
       style={{
-        width: element.width,
-        height: element.height,
+        width: box.width,
+        height: box.height,
+        whiteSpace: curved ? "pre" : "pre-wrap",
         transformOrigin: "0 0",
         transform: `translate(${centre.x}px, ${centre.y}px) rotate(${element.rotation}deg) scale(${view.zoom}) translate(-50%, -50%)`,
         fontFamily: fontStack(element.fontFamily),

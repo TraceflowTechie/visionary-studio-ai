@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  centredWindow, createDocument, createImage, createShadow, cropTo, dragCropHandle, moveCropWindow, parseDocument,
+  centredWindow, CURRENT_SCHEMA_VERSION, createDocument, createImage, createShadow, cropTo, dragCropHandle, moveCropWindow, parseDocument,
   resizePage, rotate, uncroppedBox, type ImageElement,
 } from "@/modules/document";
 import { applyColorMatrix, blurPixels, colorMatrix } from "@/modules/rendering/image-effects";
@@ -13,19 +13,38 @@ const image = (patch: Partial<ImageElement> = {}): ImageElement => ({
   ...patch,
 });
 
-describe("format version 2", () => {
+describe("older formats", () => {
   it("upgrades a real version 1 file", () => {
     const file = JSON.parse(readFileSync("tests/fixtures/format-v1.vsdesign", "utf8"));
     expect(file.document.schemaVersion).toBe(1);
     const result = parseDocument(file.document);
     if (!result.ok) throw new Error(result.message);
-    expect(result.document.schemaVersion).toBe(2);
+    expect(result.document.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(result.document.pages[0]!.guides).toEqual({ x: [], y: [] });
     const [picture, ...others] = result.document.pages[0]!.elements;
     expect(picture).toMatchObject({
       ...file.document.pages[0].elements[0],
       crop: { x: 0, y: 0, width: 1, height: 1 }, mask: "none", filter: "none", shadow: null,
     });
-    expect(others).toEqual(file.document.pages[0].elements.slice(1).map((el: object) => ({ ...el, shadow: null })));
+    expect(others).toEqual(
+      file.document.pages[0].elements.slice(1).map((el: { type: string }) => ({
+        ...el,
+        shadow: null,
+        groupId: null,
+        ...(el.type === "text" && { gradient: null, stroke: null, strokeWidth: 0, curve: 0 }),
+      })),
+    );
+  });
+  it("upgrades a real version 2 file", () => {
+    const file = JSON.parse(readFileSync("tests/fixtures/format-v2.vsdesign", "utf8"));
+    expect(file.document.schemaVersion).toBe(2);
+    const result = parseDocument(file.document);
+    if (!result.ok) throw new Error(result.message);
+    const [picture, text] = result.document.pages[0]!.elements;
+    const [oldPicture, oldText] = file.document.pages[0].elements;
+    expect(picture).toEqual({ ...oldPicture, groupId: null });
+    expect(oldPicture).toMatchObject({ filter: "sepia", mask: "ellipse", crop: { width: 0.5 } });
+    expect(text).toEqual({ ...oldText, groupId: null, gradient: null, stroke: null, strokeWidth: 0, curve: 0 });
   });
   it("rejects a crop that reaches outside the picture", () => {
     const doc = createDocument("D", 100, 100);

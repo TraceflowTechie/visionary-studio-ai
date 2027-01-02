@@ -21,8 +21,8 @@ Cloud authentication is deferred until a database is approved.
 | --- | --- | --- |
 | M1 Pages | Page management, page resizing, page strip | Done |
 | M2 Images | Crop, flip, frames and masks, adjustments, filters, shadows (format version 2) | Done |
-| M3 Text and grouping | Outline, shadow, gradient, curved text, grouping, align and distribute, rulers and guides | Next |
-| M4 Export | Page selection, PDF, WEBP, SVG, 4K | Planned |
+| M3 Text and grouping | Outline, shadow, gradient, curved text, grouping, align and distribute, rulers and guides (format version 3) | Done |
+| M4 Export | Page selection, PDF, WEBP, SVG, 4K | Next |
 | M5 Templates | Searchable library, save as template | Planned |
 | M6 Brand kits | Logos, colours, fonts, templates | Planned |
 | M7 Presentations | Slide templates, notes, charts, tables, transitions, presenting, PowerPoint export | Planned |

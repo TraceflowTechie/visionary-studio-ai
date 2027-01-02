@@ -1,25 +1,31 @@
 import { createStore, type StoreApi } from "zustand";
 import { clamp } from "@/lib/utils";
 import {
+  alignUnits,
   amend,
   applyCommand,
   cloneElements,
   clonePage,
   createHistory,
   createPage,
+  distributeUnits,
   endGroup,
   execute,
   redo,
+  selectedUnits,
   undo,
+  type Alignment,
   type Command,
   type DesignDocument,
   type DesignElement,
   type ElementPatch,
+  type Guides,
   type History,
   type Page,
   type StackMove,
 } from "@/modules/document";
-import { loadFonts, measureTextHeight } from "@/modules/rendering";
+import { createId } from "@/lib/id";
+import { loadFonts, measureText } from "@/modules/rendering";
 import type { Guide } from "./snapping";
 import { fitText } from "./transform";
 
@@ -44,6 +50,9 @@ export interface EditorState {
   /** While true, the page is refitted whenever the canvas area changes size. */
   fitted: boolean;
   snapping: boolean;
+  /** Shows rulers and the page's guides, and lets elements snap to them. */
+  rulers: boolean;
+  /** Lines that show what the element being dragged has snapped to. */
   guides: Guide[];
 
   run(command: Command, group?: string): void;
@@ -59,6 +68,12 @@ export interface EditorState {
   removeSelection(): void;
   duplicateSelection(): void;
   restackSelection(move: StackMove): void;
+  groupSelection(): void;
+  ungroupSelection(): void;
+  /** Lines selected elements up with each other, or with the page if asked or if only one thing is selected. */
+  alignSelection(alignment: Alignment, toPage: boolean): void;
+  distributeSelection(axis: "x" | "y"): void;
+  setGuides(guides: Guides): void;
 
   goToPage(id: string): void;
   /** Adds a blank page after the current one, with the same size and background. */
@@ -154,8 +169,9 @@ export function createEditorStore(document: DesignDocument): EditorStore {
         const patches: Record<string, ElementPatch> = {};
         for (const el of page.elements) {
           if (el.type !== "text" || !ids.has(el.id)) continue;
-          const patch = fitText(el, { width: el.width }, measureTextHeight);
-          if (Math.abs((patch.height ?? 0) - el.height) > 0.01) patches[el.id] = patch;
+          const patch = fitText(el, { width: el.width }, measureText);
+          const moved = Math.abs(patch.height! - el.height) + Math.abs(patch.width! - el.width);
+          if (moved > 0.01) patches[el.id] = patch;
         }
         if (Object.keys(patches).length === 0) continue;
         const command: Command = { type: "update-elements", pageId: page.id, patches };
@@ -176,13 +192,16 @@ export function createEditorStore(document: DesignDocument): EditorStore {
         const change = make(el);
         if (!change) continue;
         if (el.type === "text") texts.push(el.id);
-        patches[el.id] = el.type === "text" ? fitText(el, change, measureTextHeight) : change;
+        patches[el.id] = el.type === "text" ? fitText(el, change, measureText) : change;
       }
       get().run({ type: "update-elements", pageId: pageId(), patches }, group);
       if (texts.length) void settleText(texts);
     };
 
     const unlocked = () => selectedElements(get()).filter((el) => !el.locked);
+    /** What aligning and spacing can move. A group with a locked member stays where it is. */
+    const movableUnits = () =>
+      selectedUnits(pageOf(get()).elements, get().selection).filter((unit) => unit.every((el) => !el.locked));
 
     return {
       history: createHistory(document),
@@ -193,6 +212,8 @@ export function createEditorStore(document: DesignDocument): EditorStore {
       viewport: { width: 0, height: 0 },
       fitted: true,
       snapping: true,
+      // Guides that were saved should be there when the design is opened again.
+      rulers: document.pages.some((page) => page.guides.x.length > 0 || page.guides.y.length > 0),
       guides: [],
 
       run: (command, group) => travel((history) => execute(history, command, group ?? null)),
@@ -224,6 +245,21 @@ export function createEditorStore(document: DesignDocument): EditorStore {
       },
       restackSelection: (move) =>
         get().run({ type: "restack-elements", pageId: pageId(), ids: get().selection, move }),
+      groupSelection() {
+        if (selectedUnits(pageOf(get()).elements, get().selection).length < 2) return;
+        get().run({ type: "group-elements", pageId: pageId(), ids: get().selection, groupId: createId() });
+      },
+      ungroupSelection: () =>
+        get().run({ type: "group-elements", pageId: pageId(), ids: get().selection, groupId: null }),
+      alignSelection(alignment, toPage) {
+        const units = movableUnits();
+        const { id, width, height } = pageOf(get());
+        const box = toPage || units.length === 1 ? { x: 0, y: 0, width, height } : undefined;
+        get().run({ type: "update-elements", pageId: id, patches: alignUnits(units, alignment, box) });
+      },
+      distributeSelection: (axis) =>
+        get().run({ type: "update-elements", pageId: pageId(), patches: distributeUnits(movableUnits(), axis) }),
+      setGuides: (guides) => get().run({ type: "update-page", pageId: pageId(), patch: { guides } }),
 
       goToPage(id) {
         const page = get().history.present.pages.find((p) => p.id === id);

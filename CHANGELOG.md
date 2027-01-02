@@ -2,6 +2,14 @@
 
 ## Unreleased: Phase 2
 
+### Milestone 3, text and grouping
+- Text outlines, two-colour gradients and curved text, in English, Tamil and Hindi
+- Group and ungroup, with double-click to edit inside a group
+- Align to the page or to each other, and space evenly
+- Rulers, and guides that elements snap to. Guides are saved with each page and never exported
+- Fixed: resizing several selected elements moved them without changing their size
+- Design format version 3. Older designs are upgraded when opened. Designs saved in version 3 cannot be opened by earlier versions of the app
+
 ### Milestone 2, images
 - Crop by dragging or to a fixed shape; flip horizontally and vertically
 - Frames: seven shapes, rounded corners and borders

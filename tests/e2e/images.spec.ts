@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { CURRENT_SCHEMA_VERSION } from "@/modules/document/schema";
 import type { ImageElement } from "@/modules/document";
 import { at, canvas, drag, elements, field, layers, newDesign, pixels, saved, setField, stored, uploadImage } from "./helpers";
 
@@ -144,7 +145,7 @@ test("opens a version 1 design file and saves it in the new format", async ({ pa
   await expect(layers(page)).toHaveCount(4);
   await expect(page.getByTestId("page")).toHaveCount(2);
   await saved(page);
-  expect((await stored(page)).schemaVersion).toBe(2);
+  expect((await stored(page)).schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
   expect(await exported(page, [[450, 500], [1000, 100]])).toEqual([RED, [0, 255, 0]]);
 });
 

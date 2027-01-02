@@ -57,8 +57,8 @@ Rules: `document` imports no other module. Interface code reaches storage only t
 
 ```
 DesignDocument { schemaVersion, id, name, pages[] }
-Page           { id, width, height, background, elements[] }   // order = layer order
-Element        { id, type, name, x, y, width, height, rotation, opacity, locked, hidden, shadow, ... }
+Page           { id, width, height, background, guides, elements[] }   // order = layer order
+Element        { id, type, name, x, y, width, height, rotation, opacity, locked, hidden, groupId, shadow, ... }
 ```
 
 - `pages` is an array from the start, so multipage support needs no format change.
@@ -86,6 +86,10 @@ Uploads are checked by file signature, size and decoded dimensions. SVG upload i
 - An element's `x` and `y` are its unrotated top-left corner. Rotation is about its centre.
 - Resizing on the canvas is converted to a real size at once, so no scale is ever stored.
 - Text height is always measured, never set by the user. It is measured again when a font finishes loading, without adding an undo step.
+- Curved text is the exception to both points above: its width also comes from its content, and it keeps its centre, not its corner, when it changes.
+- Plain text is drawn by Konva. Text with an outline, gradient or curve is drawn by `rendering/text.ts`, which places letters as Konva does. Letters that join in Tamil and Hindi must stay in one piece; see `letterClusters`.
+- A group is a shared `groupId`, one level deep. `tidyGroups` runs after every change, keeping members together in layer order and dissolving groups of one. Nothing records being "inside" a group: it means that part of the group is selected.
+- Konva reports a resize once for every selected node. The canvas acts on the first report only.
 - Images are never altered. Crop, flips, masks and effects are settings applied when drawing, in `rendering/picture.ts` and `rendering/image-effects.ts`. Effects are applied to the whole picture at a few fixed sizes and then cropped, which keeps editing fast.
 - Effects are computed by our own code because Safari has no canvas filters.
 - `tests/fixtures` holds a real design file for each older format version. Keep them, and add one before every format change.

@@ -3,12 +3,13 @@ import type Konva from "konva";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Group, Layer, Line, Rect, Stage, Transformer } from "react-konva";
 import { useStore } from "zustand";
-import { boundsOf, intersects, unionOf, type Box, type ElementPatch } from "@/modules/document";
-import { measureTextHeight } from "@/modules/rendering";
+import { boundsOf, clickTarget, intersects, unionOf, type Box, type ElementPatch } from "@/modules/document";
+import { measureText } from "@/modules/rendering";
 import { useEditorStore } from "./context";
 import { CropOverlay } from "./crop-overlay";
-import { ElementNode } from "./element-node";
+import { ElementNode, isEditable } from "./element-node";
 import { addImages } from "./images";
+import { Rulers } from "./rulers";
 import { snapBox } from "./snapping";
 import { pageOf } from "./store";
 import { TextOverlay } from "./text-overlay";
@@ -32,7 +33,7 @@ export function Canvas() {
   const [fontEpoch, setFontEpoch] = useState(0);
 
   const page = useStore(store, pageOf);
-  const { view, viewport, selection, editingId, guides } = useStore(store);
+  const { view, viewport, selection, editingId, guides, rulers } = useStore(store);
   const { zoom, panX, panY } = view;
 
   const selected = useMemo(
@@ -139,7 +140,7 @@ export function Canvas() {
   const startDrag = useCallback(
     (event: PointerEvent, onClick: () => void) => {
       const state = store.getState();
-      const { id: pageId, elements, width, height } = pageOf(state);
+      const { id: pageId, elements, width, height, guides: lines } = pageOf(state);
       const moving = elements.filter((el) => state.selection.includes(el.id) && !el.locked);
       const start = unionOf(moving.map(boundsOf));
       const targets: Box[] = [
@@ -167,6 +168,7 @@ export function Canvas() {
               { ...start, x: start.x + dx, y: start.y + dy },
               targets,
               SNAP_DISTANCE / current.view.zoom,
+              current.rulers ? lines : undefined,
             );
             dx += snap.dx;
             dy += snap.dy;
@@ -192,17 +194,34 @@ export function Canvas() {
       if (evt.button !== 0 || spaceHeld) return;
       const state = store.getState();
       const already = state.selection.includes(id);
+      const ids = clickTarget(pageOf(state).elements, state.selection, id);
       if (evt.shiftKey) {
-        state.select(already ? state.selection.filter((s) => s !== id) : [...state.selection, id]);
+        const others = state.selection.filter((s) => !ids.includes(s));
+        state.select(already ? others : [...others, ...ids]);
         if (already) return;
-      } else if (!already) state.select([id]);
+      } else if (!already) state.select(ids);
       state.endGroup();
-      // A plain click on one of several selected elements picks just that one.
-      startDrag(evt, () => !evt.shiftKey && store.getState().select([id]));
+      // A plain click on one of several selected elements picks just that one, or its group.
+      const { selection: pressed } = store.getState();
+      startDrag(evt, () => {
+        // A double-click is reported before this and may already have picked something else.
+        const unchanged = store.getState().selection === pressed;
+        if (!evt.shiftKey && unchanged) store.getState().select(ids);
+      });
     },
     [store, spaceHeld, startDrag],
   );
-  const onEdit = useCallback((id: string) => store.getState().startEditing(id), [store]);
+  const onDoubleClick = useCallback(
+    (id: string) => {
+      const state = store.getState();
+      const { elements } = pageOf(state);
+      const element = elements.find((el) => el.id === id)!;
+      // In a group, the first double-click picks the element and the next one edits it.
+      if (clickTarget(elements, state.selection, id).length > 1) state.select([id]);
+      else if (isEditable(element)) state.startEditing(id);
+    },
+    [store],
+  );
 
   const startMarquee = (event: PointerEvent) => {
     const state = store.getState();
@@ -225,9 +244,10 @@ export function Canvas() {
           height: Math.abs(to.y - from.y),
         };
         setMarquee(box);
-        const hit = pageOf(store.getState())
-          .elements.filter((el) => !el.hidden && !el.locked && intersects(boundsOf(el), box))
-          .map((el) => el.id);
+        const { elements } = pageOf(store.getState());
+        const hit = elements
+          .filter((el) => !el.hidden && !el.locked && intersects(boundsOf(el), box))
+          .flatMap((el) => clickTarget(elements, [], el.id));
         store.getState().select([...new Set([...keep, ...hit])]);
       },
       () => setMarquee(null),
@@ -243,8 +263,11 @@ export function Canvas() {
     } else if (evt.button === 0 && (target === stage.current || target.name() === "page")) startMarquee(evt);
   };
 
-  const onTransform = () => {
+  const onTransform = ({ target }: Konva.KonvaEventObject<Event>) => {
     const tr = transformer.current!;
+    // Konva reports each change once for every selected node, after changing them all. Once is enough,
+    // and the later reports would find the scales already reset.
+    if (target !== tr.nodes()[0]) return;
     const anchor = tr.getActiveAnchor();
     const patches: Record<string, ElementPatch> = {};
     for (const node of tr.nodes()) {
@@ -260,7 +283,7 @@ export function Canvas() {
           rotation: node.rotation(),
         },
         anchor,
-        measureTextHeight,
+        measureText,
       );
       node.setAttrs({ scaleX: 1, scaleY: 1, skewX: 0, skewY: 0 });
     }
@@ -268,14 +291,14 @@ export function Canvas() {
   };
 
   const locked = selected.some((el) => el.locked);
-  const only = selected.length === 1 ? selected[0]!.type : null;
+  const only = selected.length === 1 ? selected[0]! : null;
   const anchors = locked
     ? []
-    : only === "shape"
+    : only?.type === "shape"
       ? undefined
-      : only === "line"
+      : only?.type === "line"
         ? SIDES
-        : only === "text"
+        : only?.type === "text" && only.curve === 0
           ? [...CORNERS, ...SIDES]
           : CORNERS;
   const px = 1 / zoom;
@@ -314,7 +337,7 @@ export function Canvas() {
                 editing={element.id === editingId}
                 fontEpoch={element.type === "text" ? fontEpoch : 0}
                 onPointerDown={onElementPointerDown}
-                onEdit={onEdit}
+                onDoubleClick={onDoubleClick}
               />
             ))}
           </Group>
@@ -364,6 +387,7 @@ export function Canvas() {
           )}
         </Layer>
       </Stage>
+      {rulers && <Rulers interactive={!spaceHeld && !editing} />}
       {editing?.type === "text" && <TextOverlay key={editing.id} element={editing} />}
     </div>
   );

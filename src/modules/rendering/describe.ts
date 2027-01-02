@@ -1,6 +1,6 @@
 import type { DesignElement } from "@/modules/document";
-import { fontStack, fontStyle } from "./fonts";
 import { pictureConfig, starPoints } from "./picture";
+import { isStyled, plainTextConfig, styledTextConfig } from "./text";
 
 export type NodeKind = "Rect" | "Ellipse" | "Line" | "Arrow" | "Text" | "Shape";
 export interface NodeDescription {
@@ -47,21 +47,9 @@ function describeContent(el: DesignElement, image: ImageBitmap | null, scale?: n
   const { width, height } = el;
   switch (el.type) {
     case "text":
-      return {
-        kind: "Text",
-        config: {
-          width,
-          text: el.text,
-          fontFamily: fontStack(el.fontFamily),
-          fontSize: el.fontSize,
-          fontStyle: fontStyle(el),
-          textDecoration: el.underline ? "underline" : "",
-          align: el.align,
-          lineHeight: el.lineHeight,
-          letterSpacing: el.letterSpacing,
-          fill: el.fill,
-        },
-      };
+      return isStyled(el)
+        ? { kind: "Shape", config: styledTextConfig(el) }
+        : { kind: "Text", config: plainTextConfig(el) };
     case "image":
       return { kind: "Shape", config: pictureConfig(el, image, scale) };
     case "line": {

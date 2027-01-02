@@ -8,6 +8,9 @@
 ## Editor
 - After resizing a page with scaled content, text can occasionally wrap differently because its height is measured again.
 - Snapping works while moving elements, not while resizing them. Rotation snaps to multiples of 45 degrees.
+- Curved text is always one line, so line breaks become spaces. Short words with a strong curve can overlap.
+- Groups cannot contain other groups. Grouping two groups makes one.
+- A hidden element in a group moves with it, but is not resized or rotated with it.
 - Images always keep their proportions when resized. Use Crop to change their shape.
 - A large photo cropped very tightly can look softer in the editor than in the download, because the editor works from a copy of up to 2000 pixels.
 - Shadows fall in a fixed direction on the page and do not turn with a rotated element.

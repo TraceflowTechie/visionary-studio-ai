@@ -1,9 +1,9 @@
 "use client";
-import { Eye, EyeOff, Image, Lock, LockOpen, Minus, Pencil, Shapes, Type } from "lucide-react";
+import { Eye, EyeOff, Group, Image, Lock, LockOpen, Minus, Pencil, Shapes, Type } from "lucide-react";
 import { memo, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { DesignElement } from "@/modules/document";
+import { unitsOf, type DesignElement } from "@/modules/document";
 import { useEditor, useEditorStore } from "./context";
 import { pageOf } from "./store";
 
@@ -18,10 +18,12 @@ const LayerRow = memo(function LayerRow({
   hidden,
   locked,
   active,
+  grouped,
   draggedRef,
 }: Pick<DesignElement, "id" | "type" | "name" | "hidden" | "locked"> & {
   text: string;
   active: boolean;
+  grouped: boolean;
   /** The layer being dragged, shared by all rows. */
   draggedRef: { current: string | null };
 }) {
@@ -56,7 +58,7 @@ const LayerRow = memo(function LayerRow({
         const index = page.elements.findIndex((el) => el.id === id);
         store.getState().run({ type: "move-element", pageId: page.id, id: draggedRef.current, index });
       }}
-      className={`group flex items-center rounded-md ${active ? "bg-accent-soft" : "hover:bg-raised"} ${over ? "outline-2 outline-accent" : ""}`}
+      className={`group flex items-center rounded-md ${grouped ? "ml-4" : ""} ${active ? "bg-accent-soft" : "hover:bg-raised"} ${over ? "outline-2 outline-accent" : ""}`}
     >
       {renaming ? (
         <Input
@@ -107,6 +109,29 @@ const LayerRow = memo(function LayerRow({
   );
 });
 
+/** Stands for a whole group; its members are listed below it. */
+function GroupRow({ members, selection }: { members: DesignElement[]; selection: string[] }) {
+  const store = useEditorStore();
+  const ids = members.map((el) => el.id);
+  const active = ids.every((id) => selection.includes(id));
+  return (
+    <li data-testid="layer-group" className={`rounded-md ${active ? "bg-accent-soft" : "hover:bg-raised"}`}>
+      <button
+        aria-pressed={active}
+        className="flex w-full items-center gap-2 rounded-md py-1.5 pl-2 text-left"
+        onClick={(event) => {
+          const others = selection.filter((id) => !ids.includes(id));
+          const add = event.shiftKey || event.ctrlKey || event.metaKey;
+          store.getState().select(add ? (active ? others : [...others, ...ids]) : ids);
+        }}
+      >
+        <Group className="size-4 shrink-0" />
+        Group of {members.length}
+      </button>
+    </li>
+  );
+}
+
 export function Layers() {
   const elements = useEditor((s) => pageOf(s).elements);
   const selection = useEditor((s) => s.selection);
@@ -116,19 +141,23 @@ export function Layers() {
       <h2 id="layers-heading" className="px-4 pt-3 pb-1.5 font-medium">Layers</h2>
       {elements.length === 0 && <p className="px-4 text-muted">Elements you add appear here, topmost first.</p>}
       <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        {[...elements].reverse().map((el) => (
-          <LayerRow
-            key={el.id}
-            id={el.id}
-            type={el.type}
-            name={el.name}
-            text={el.type === "text" ? el.text.trim().slice(0, 80) : ""}
-            hidden={el.hidden}
-            locked={el.locked}
-            active={selection.includes(el.id)}
-            draggedRef={draggedRef}
-          />
-        ))}
+        {unitsOf([...elements].reverse()).flatMap((unit) => [
+          unit.length > 1 && <GroupRow key={unit[0]!.groupId} members={unit} selection={selection} />,
+          ...unit.map((el) => (
+            <LayerRow
+              key={el.id}
+              grouped={unit.length > 1}
+              id={el.id}
+              type={el.type}
+              name={el.name}
+              text={el.type === "text" ? el.text.trim().slice(0, 80) : ""}
+              hidden={el.hidden}
+              locked={el.locked}
+              active={selection.includes(el.id)}
+              draggedRef={draggedRef}
+            />
+          )),
+        ])}
       </ul>
     </section>
   );

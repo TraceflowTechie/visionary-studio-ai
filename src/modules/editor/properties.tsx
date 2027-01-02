@@ -1,6 +1,6 @@
 "use client";
 import {
-  AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, CopyPlus, Italic, Trash2, Underline,
+  AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceBetween, AlignLeft, AlignRight, AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceBetween, ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, CopyPlus, Group, Italic, Trash2, Underline, Ungroup,
 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { Button, IconButton } from "@/components/ui/button";
@@ -9,8 +9,12 @@ import { clamp } from "@/lib/utils";
 import {
   createShadow,
   lineBoxHeight,
+  MAX_GUIDES,
+  selectedUnits,
+  type Alignment,
   type DesignElement,
   type LineElement,
+  type Page,
   type Shadow,
   type ShapeElement,
   type TextElement,
@@ -84,6 +88,36 @@ function TextControls({ el, patch, end, disabled }: ControlProps<TextElement>) {
   );
 }
 
+function TextEffects({ el, patch, end, disabled }: ControlProps<TextElement>) {
+  const outlined = el.stroke !== null && el.strokeWidth > 0;
+  const { gradient } = el;
+  return (
+    <Section title="Text effects">
+      <SliderField label="Curve" min={-100} max={100} value={el.curve} disabled={disabled} onChange={(curve) => patch({ curve }, "curve")} onEnd={end} />
+      {el.curve !== 0 && <Button size="sm" disabled={disabled} onClick={() => patch({ curve: 0 })}>Straighten</Button>}
+      <Check label="Gradient" checked={gradient !== null} disabled={disabled} onChange={(on) => patch({ gradient: on ? { color: "#e0a030", angle: 90 } : null })} />
+      {gradient && (
+        <>
+          <ColorField label="Second colour" value={gradient.color} disabled={disabled} onChange={(color) => patch({ gradient: { ...gradient, color } }, "gradient-color")} onEnd={end} />
+          <SliderField label="Gradient angle" suffix="°" min={0} max={360} value={gradient.angle} disabled={disabled} onChange={(angle) => patch({ gradient: { ...gradient, angle } }, "gradient-angle")} onEnd={end} />
+        </>
+      )}
+      <Check
+        label="Text outline"
+        checked={outlined}
+        disabled={disabled}
+        onChange={(on) => patch(on ? { stroke: el.stroke ?? "#e0a030", strokeWidth: Math.max(1, Math.round(el.fontSize * 0.05)) } : { stroke: null, strokeWidth: 0 })}
+      />
+      {outlined && (
+        <>
+          <ColorField label="Outline colour" value={el.stroke!} disabled={disabled} onChange={(stroke) => patch({ stroke }, "stroke")} onEnd={end} />
+          <NumberField label="Outline width" min={0.5} max={500} value={el.strokeWidth} disabled={disabled} onCommit={(strokeWidth) => patch({ strokeWidth })} />
+        </>
+      )}
+    </Section>
+  );
+}
+
 function ShapeControls({ el, patch, end, disabled }: ControlProps<ShapeElement>) {
   const outlined = el.stroke !== null && el.strokeWidth > 0;
   const outline = () => patch({ stroke: el.stroke ?? "#1c2321", strokeWidth: Math.max(2, Math.round(Math.min(el.width, el.height) * 0.02)) });
@@ -148,7 +182,7 @@ function PositionControls({ el, patch, disabled }: Omit<ControlProps<DesignEleme
       <div className="grid grid-cols-2 gap-2">
         <NumberField label="X" min={-1e5} max={1e5} value={el.x} disabled={disabled} onCommit={(x) => patch({ x })} />
         <NumberField label="Y" min={-1e5} max={1e5} value={el.y} disabled={disabled} onCommit={(y) => patch({ y })} />
-        <NumberField label="Width" min={1} max={1e5} value={el.width} disabled={disabled} onCommit={(width) => resize({ width })} />
+        <NumberField label="Width" min={1} max={1e5} value={el.width} disabled={disabled || (el.type === "text" && el.curve !== 0)} onCommit={(width) => resize({ width })} />
         <NumberField
           label="Height" min={1} max={1e5} value={el.height}
           // Text and lines get their height from their content.
@@ -158,6 +192,27 @@ function PositionControls({ el, patch, disabled }: Omit<ControlProps<DesignEleme
         <NumberField label="Rotation (°)" min={-360} max={360} value={el.rotation} disabled={disabled} onCommit={(rotation) => patch({ rotation })} />
       </div>
     </Section>
+  );
+}
+
+function GuideControls({ page }: { page: Page }) {
+  const store = useEditorStore();
+  const { guides } = page;
+  const add = (axis: "x" | "y", position: number) => {
+    store.setState({ rulers: true });
+    store.getState().setGuides({ ...guides, [axis]: [...guides[axis], Math.round(position)] });
+  };
+  return (
+    <div>
+      <span className="mb-1 block text-xs text-muted">Guides</span>
+      <div className="flex flex-wrap gap-1">
+        <Button size="sm" disabled={guides.x.length >= MAX_GUIDES} onClick={() => add("x", page.width / 2)}>Add vertical</Button>
+        <Button size="sm" disabled={guides.y.length >= MAX_GUIDES} onClick={() => add("y", page.height / 2)}>Add horizontal</Button>
+        {guides.x.length + guides.y.length > 0 && (
+          <Button size="sm" onClick={() => store.getState().setGuides({ x: [], y: [] })}>Remove all guides</Button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -180,6 +235,41 @@ function ShadowControls({ el, patch, end, disabled }: ControlProps<DesignElement
           </div>
         </>
       )}
+    </Section>
+  );
+}
+
+const ALIGN_TO: [Alignment, string, typeof AlignLeft][] = [
+  ["left", "Left edges", AlignStartVertical],
+  ["centre", "Horizontal centres", AlignCenterVertical],
+  ["right", "Right edges", AlignEndVertical],
+  ["top", "Top edges", AlignStartHorizontal],
+  ["middle", "Vertical centres", AlignCenterHorizontal],
+  ["bottom", "Bottom edges", AlignEndHorizontal],
+];
+
+function AlignControls({ selected, units, disabled }: { selected: DesignElement[]; units: number; disabled: boolean }) {
+  const { groupSelection, ungroupSelection, alignSelection, distributeSelection } = useEditorStore().getState();
+  const [toPage, setToPage] = useState(false);
+  return (
+    <Section title="Align and group">
+      {units > 1 && (
+        <Select aria-label="Align to" className="h-8" value={toPage ? "page" : "selection"} onChange={(event) => setToPage(event.target.value === "page")}>
+          <option value="selection">Align to each other</option>
+          <option value="page">Align to the page</option>
+        </Select>
+      )}
+      <div role="group" aria-label={units > 1 && !toPage ? "Align to each other" : "Align to the page"} className="grid grid-cols-8">
+        {ALIGN_TO.map(([alignment, label, Icon]) => (
+          <IconButton key={alignment} label={label} className="size-7" disabled={disabled} onClick={() => alignSelection(alignment, toPage)}><Icon /></IconButton>
+        ))}
+        <IconButton label="Space evenly across" className="size-7" disabled={disabled || units < 3} onClick={() => distributeSelection("x")}><AlignHorizontalSpaceBetween /></IconButton>
+        <IconButton label="Space evenly down" className="size-7" disabled={disabled || units < 3} onClick={() => distributeSelection("y")}><AlignVerticalSpaceBetween /></IconButton>
+      </div>
+      <div className="flex gap-1.5">
+        <Button size="sm" disabled={units < 2} title="Ctrl+G" onClick={groupSelection}><Group /> Group</Button>
+        <Button size="sm" disabled={!selected.some((el) => el.groupId)} title="Ctrl+Shift+G" onClick={ungroupSelection}><Ungroup /> Ungroup</Button>
+      </div>
     </Section>
   );
 }
@@ -209,11 +299,13 @@ export function Properties() {
           onChange={(background) => store.getState().run({ type: "update-page", pageId: page.id, patch: { background } }, "background")}
           onEnd={end}
         />
+        <GuideControls page={page} />
       </Section>
     );
   }
 
   const state = store.getState();
+  const units = selectedUnits(page.elements, selection).length;
   const sameType = selected.every((el) => el.type === first.type);
   const disabled = selected.every((el) => el.locked);
   const patch: Patch = (change, group) => state.patchSelection(() => change, group);
@@ -224,16 +316,18 @@ export function Properties() {
     <div key={key}>
       <div className="flex items-center gap-0.5 border-b border-line py-2 pr-2 pl-4">
         <h2 className="mr-auto truncate font-medium">
-          {selected.length > 1 ? `${selected.length} elements` : TYPE_NAMES[first.type]}
+          {selected.length === 1 ? TYPE_NAMES[first.type] : units === 1 ? `Group of ${selected.length}` : `${selected.length} elements`}
           {disabled && <span className="font-normal text-muted"> (locked)</span>}
         </h2>
         <IconButton label="Duplicate" shortcut="Ctrl+D" onClick={state.duplicateSelection}><CopyPlus /></IconButton>
         <IconButton label="Delete" shortcut="Del" disabled={disabled} onClick={state.removeSelection}><Trash2 /></IconButton>
       </div>
       {sameType && first.type === "text" && <TextControls el={first} {...controls} />}
+      {sameType && first.type === "text" && <TextEffects el={first} {...controls} />}
       {sameType && first.type === "shape" && <ShapeControls el={first} {...controls} />}
       {sameType && first.type === "image" && <ImageControls el={first} single={selected.length === 1} {...controls} />}
       {selected.length === 1 && first.type === "line" && <LineControls el={first} {...controls} />}
+      <AlignControls selected={selected} units={units} disabled={disabled} />
       <Section title="Arrange">
         <SliderField label="Opacity" suffix="%" min={0} max={100} value={first.opacity * 100} disabled={disabled} onChange={(value) => patch({ opacity: value / 100 }, "opacity")} onEnd={end} />
         <div className="flex gap-0.5">

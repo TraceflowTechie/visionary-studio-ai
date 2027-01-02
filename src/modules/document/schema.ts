@@ -1,10 +1,11 @@
 import { z } from "zod";
 
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 
 export const PAGE_MIN = 16;
 export const PAGE_MAX = 8000;
 export const MAX_PAGES = 500;
+export const MAX_GUIDES = 100;
 
 const id = z.string().min(1).max(64);
 const finite = z.number().min(-1e6).max(1e6);
@@ -35,6 +36,8 @@ const base = {
   opacity: z.number().min(0).max(1),
   locked: z.boolean(),
   hidden: z.boolean(),
+  /** Elements with the same value form a group. Groups have at least two members, next to each other in layer order. */
+  groupId: id.nullable(),
   shadow: shadowSchema.nullable(),
 };
 
@@ -51,6 +54,13 @@ export const textElementSchema = z.object({
   lineHeight: z.number().min(0.5).max(4),
   letterSpacing: z.number().min(-100).max(500),
   fill: colorSchema,
+  /** Runs from `fill` to this colour. 0 degrees is left to right, 90 is top to bottom. */
+  gradient: z.object({ color: colorSchema, angle: z.number().min(0).max(360) }).nullable(),
+  /** The outline lies outside the letters, so strokeWidth is how much it adds on each side. */
+  stroke: colorSchema.nullable(),
+  strokeWidth: z.number().min(0).max(500),
+  /** 0 is straight. 100 bends the text upwards into almost a full circle, -100 downwards. Curved text is one line. */
+  curve: z.number().min(-100).max(100),
 });
 
 export const IMAGE_FILTERS = ["none", "mono", "noir", "sepia", "warm", "cool", "vivid", "faded"] as const;
@@ -112,11 +122,15 @@ export const elementSchema = z.discriminatedUnion("type", [
   lineElementSchema,
 ]);
 
+const guideList = z.array(finite).max(MAX_GUIDES);
+
 export const pageSchema = z.object({
   id,
   width: z.number().int().min(PAGE_MIN).max(PAGE_MAX),
   height: z.number().int().min(PAGE_MIN).max(PAGE_MAX),
   background: colorSchema,
+  /** Lines that help with positioning: x holds vertical ones, y horizontal ones. Never exported. */
+  guides: z.object({ x: guideList, y: guideList }),
   /** Array order is layer order: the last element is on top. */
   elements: z.array(elementSchema).max(5000),
 });
@@ -141,6 +155,7 @@ export type ImageElement = z.infer<typeof imageElementSchema>;
 export type ImageFilter = ImageElement["filter"];
 export type ImageMask = ImageElement["mask"];
 export type Shadow = z.infer<typeof shadowSchema>;
+export type Guides = Page["guides"];
 export type ShapeElement = z.infer<typeof shapeElementSchema>;
 export type ShapeKind = ShapeElement["shape"];
 export type LineElement = z.infer<typeof lineElementSchema>;
@@ -148,7 +163,7 @@ export type DesignElement = z.infer<typeof elementSchema>;
 export type Page = z.infer<typeof pageSchema>;
 export type DesignDocument = z.infer<typeof documentSchema>;
 
-type AnyElementProps = Omit<TextElement, "type" | "fill"> &
+type AnyElementProps = Omit<TextElement, "type" | "fill" | "stroke"> &
   Omit<ImageElement, "type" | "stroke"> &
   Omit<ShapeElement, "type" | "fill" | "stroke"> &
   Omit<LineElement, "type" | "stroke"> & { fill: string | null; stroke: string | null };

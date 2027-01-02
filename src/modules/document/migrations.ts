@@ -36,6 +36,15 @@ const migrations: Migrations = {
         blur: 0,
       }),
     })),
+  // Version 3 added groups, guides, and outlines, gradients and curves for text.
+  2: (doc) => {
+    const next = mapElements(doc, (el) => ({
+      ...el,
+      groupId: null,
+      ...(el.type === "text" && { gradient: null, stroke: null, strokeWidth: 0, curve: 0 }),
+    }));
+    return { ...next, pages: (next.pages as RawDocument[]).map((page) => ({ ...page, guides: { x: [], y: [] } })) };
+  },
 };
 
 export type ParseResult =

@@ -23,7 +23,7 @@ Rules:
 - Permanent deletion also removes images that no other design uses.
 - Deleting a project keeps its designs.
 
-To change the stores, raise the version passed to `openDB` and add an upgrade step. To change the document format, raise `CURRENT_SCHEMA_VERSION` and add a migration in `src/modules/document/migrations.ts`. Never edit a released migration. The current document format is version 2; documents are upgraded when opened and stored in the new format at the next save.
+To change the stores, raise the version passed to `openDB` and add an upgrade step. To change the document format, raise `CURRENT_SCHEMA_VERSION` and add a migration in `src/modules/document/migrations.ts`. Never edit a released migration. The current document format is version 3; documents are upgraded when opened and stored in the new format at the next save.
 
 ## Proposed: PostgreSQL (not implemented, needs approval)
 

@@ -15,7 +15,7 @@ import {
 export const DEFAULT_FONT = "Inter Variable";
 
 export function createPage(width: number, height: number, background = "#ffffff"): Page {
-  return { id: createId(), width, height, background, elements: [] };
+  return { id: createId(), width, height, background, guides: { x: [], y: [] }, elements: [] };
 }
 
 export function createDocument(name: string, width: number, height: number): DesignDocument {
@@ -27,7 +27,7 @@ export function createDocument(name: string, width: number, height: number): Des
   };
 }
 
-const common = () => ({ id: createId(), rotation: 0, opacity: 1, locked: false, hidden: false, shadow: null });
+const common = () => ({ id: createId(), rotation: 0, opacity: 1, locked: false, hidden: false, groupId: null, shadow: null });
 
 function centred(page: Page, width: number, height: number) {
   return { x: (page.width - width) / 2, y: (page.height - height) / 2, width, height };
@@ -50,6 +50,10 @@ export function createText(
     lineHeight: 1.25,
     letterSpacing: 0,
     fill: "#1c2321",
+    gradient: null,
+    stroke: null,
+    strokeWidth: 0,
+    curve: 0,
     ...options,
   };
 }
@@ -123,8 +127,19 @@ export function createImage(
   };
 }
 
+/** Copies with new IDs. Copies of a group form a new group of their own. */
 export function cloneElements(elements: DesignElement[], offset: number): DesignElement[] {
-  return elements.map((el) => ({ ...el, id: createId(), x: el.x + offset, y: el.y + offset }));
+  const groups = new Map<string, string>();
+  return elements.map((el) => {
+    if (el.groupId && !groups.has(el.groupId)) groups.set(el.groupId, createId());
+    return {
+      ...el,
+      id: createId(),
+      groupId: el.groupId && groups.get(el.groupId)!,
+      x: el.x + offset,
+      y: el.y + offset,
+    };
+  });
 }
 
 /** A copy of a page with new IDs throughout, optionally pointing at different assets. */

@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, Download, Magnet, Maximize, Redo2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, Download, Magnet, Maximize, Redo2, Ruler, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -61,10 +61,12 @@ function ViewControls() {
   const store = useEditorStore();
   const zoom = useEditor((s) => s.view.zoom);
   const snapping = useEditor((s) => s.snapping);
+  const rulers = useEditor((s) => s.rulers);
   const { zoomTo, fit } = store.getState();
   return (
     <div className="absolute right-4 bottom-4 flex items-center rounded-md border border-line bg-surface p-0.5 shadow-md">
       <IconButton label="Snap to edges and centres" aria-pressed={snapping} onClick={() => store.setState({ snapping: !snapping })}><Magnet /></IconButton>
+      <IconButton label="Rulers and guides" shortcut="Shift+R" aria-pressed={rulers} onClick={() => store.setState({ rulers: !rulers })}><Ruler /></IconButton>
       <IconButton label="Zoom out" shortcut="Ctrl -" onClick={() => zoomTo(zoom / 1.25)}><ZoomOut /></IconButton>
       <span className="w-12 text-center tabular-nums" aria-label="Zoom level">{Math.round(zoom * 100)}%</span>
       <IconButton label="Zoom in" shortcut="Ctrl +" onClick={() => zoomTo(zoom * 1.25)}><ZoomIn /></IconButton>

@@ -1,6 +1,6 @@
 # Visionary Studio AI
 
-A browser-based graphic design editor. It has a dashboard, a multi-page design editor with image cropping, frames, filters and shadows, automatic saving in the browser, and PNG and JPG export.
+A browser-based graphic design editor. It has a dashboard, a multi-page design editor with image cropping, frames, filters, shadows, curved and outlined text, grouping and guides, automatic saving in the browser, and PNG and JPG export.
 
 There are no accounts, servers or AI features yet. See `FEATURE_TRACKER.md` for what works and `ROADMAP.md` for what comes next.
 
@@ -36,6 +36,9 @@ On a Mac, use Cmd in place of Ctrl.
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | Undo, redo |
 | Ctrl+C, X, V, D | Copy, cut, paste, duplicate |
 | Ctrl+A, Esc | Select all, select none |
+| Ctrl+G, Ctrl+Shift+G | Group, ungroup |
+| Double-click in a group | Select one element inside it |
+| Shift+R | Show or hide rulers and guides |
 | Delete | Delete |
 | Arrow keys, with Shift | Move by 1, by 10 |
 | Page Up, Page Down | Previous page, next page |

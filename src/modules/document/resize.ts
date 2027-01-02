@@ -22,6 +22,7 @@ function scaleElement(el: DesignElement, scale: number, dx: number, dy: number):
         ...box,
         fontSize: clamp(el.fontSize * scale, 1, 4000),
         letterSpacing: clamp(el.letterSpacing * scale, -100, 500),
+        strokeWidth: clamp(el.strokeWidth * scale, 0, 500),
       };
     case "image":
     case "shape":
@@ -45,5 +46,9 @@ export function resizePage(page: Page, width: number, height: number, scaleConte
   const scale = scaleContent ? Math.min(width / page.width, height / page.height) : 1;
   const dx = (width - page.width * scale) / 2;
   const dy = (height - page.height * scale) / 2;
-  return { ...page, width, height, elements: page.elements.map((el) => scaleElement(el, scale, dx, dy)) };
+  const guides = {
+    x: page.guides.x.map((x) => Math.round(x * scale + dx)).filter((x) => x >= 0 && x <= width),
+    y: page.guides.y.map((y) => Math.round(y * scale + dy)).filter((y) => y >= 0 && y <= height),
+  };
+  return { ...page, width, height, guides, elements: page.elements.map((el) => scaleElement(el, scale, dx, dy)) };
 }

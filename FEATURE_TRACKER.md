@@ -41,7 +41,12 @@ Status is **Done** only when the feature is covered by a passing automated test.
 | M2 | Filters and adjustments | Done | images |
 | M2 | Shadows | Done | images |
 | M2 | Format version 2, upgrading version 1 | Done | images |
-| M3 to M8 | See `ROADMAP.md` | Planned | |
+| M3 | Text outline, gradient, curve | Done | arrange |
+| M3 | Group, ungroup, edit inside a group | Done | arrange |
+| M3 | Align, space evenly | Done | arrange |
+| M3 | Rulers and guides | Done | arrange |
+| M3 | Format version 3, upgrading versions 1 and 2 | Done | arrange, images |
+| M4 to M8 | See `ROADMAP.md` | Planned | |
 
 ## Deferred
 
